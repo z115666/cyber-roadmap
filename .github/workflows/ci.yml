@@ -1,0 +1,25 @@
+name: QA y OPSEC
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guardián OPSEC (sin datos personales ni secretos)
+        run: bash tests/opsec_guard.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Sintaxis JS
+        run: for f in *.js; do node --check "$f"; done
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Instalar Playwright
+        run: pip install playwright==1.* && python -m playwright install --with-deps chromium
+      - name: QA de humo (vistas, temas, móvil, sync con conflicto, TAI Campus)
+        run: python tests/smoke.py
