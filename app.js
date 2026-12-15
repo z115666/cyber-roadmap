@@ -6,7 +6,7 @@ const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
-const blank = () => ({ v: DATA_VERSION, items: {}, tasks: {}, unir: {}, tai: { temas: {}, tests: [] }, log: {}, mins: {}, timer: null, cfg: {}, taiCampus: null });
+const blank = () => ({ v: DATA_VERSION, items: {}, tasks: {}, unir: {}, tai: { temas: {}, tests: [] }, log: {}, mins: {}, timer: null, cfg: {}, taiCampus: null, hansei: {} });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...blank(), ...s, tai: { ...blank().tai, ...(s.tai || {}) }, v: DATA_VERSION }; }
   catch { return blank(); }
@@ -38,6 +38,7 @@ function merge(a, b) {
   for (const [d, v] of Object.entries(b.log || {})) o.log[d] = { ...v, ...(o.log[d] || {}) };
   for (const [d, v] of Object.entries(b.mins || {})) { o.mins[d] ||= {}; for (const [ar, m] of Object.entries(v)) o.mins[d][ar] = Math.max(o.mins[d][ar] || 0, m); }
   o.cfg = { ...(b.cfg || {}), ...(a.cfg || {}) };
+  o.hansei = { ...(b.hansei || {}), ...(a.hansei || {}) };
   const ca = a.taiCampus, cb = b.taiCampus;
   if (ca || cb) o.taiCampus = { ...(cb || {}), ...(ca || {}), check: { ...(cb?.check || {}), ...(ca?.check || {}) }, hist: uniq([...(cb?.hist || []), ...(ca?.hist || [])].map(JSON.stringify)).map(JSON.parse).sort((x, y) => x.f < y.f ? -1 : 1).slice(-120) };
   return o;
@@ -141,19 +142,25 @@ function toggleTimer(k, area) {
     if (same) return render();
   }
   st.timer = { k, area, start: now }; save(); render();
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch {}
 }
 setInterval(() => {
   const n = document.getElementById('clock'); if (!n) return;
-  if (!st.timer) return (n.textContent = '');
+  if (!st.timer) { document.title = 'Cyber Roadmap'; n.className = 'clock'; return (n.textContent = ''); }
   const s = Math.floor((Date.now() - st.timer.start) / 1000);
-  n.textContent = `⏱ ${st.timer.area} · ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const P = 25 * 60, B = 5 * 60, cyc = s % (P + B), focus = cyc < P, left = focus ? P - cyc : P + B - cyc, n2 = Math.floor(s / (P + B)) + 1;
+  n.textContent = `${focus ? '🍅 Foco' : '☕ Descanso'} ${n2} · ${st.timer.area} · quedan ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')} · total ${Math.floor(s / 60)} min`;
+  n.className = 'clock ' + (focus ? 'focus' : 'break');
+  document.title = st.timer ? `${focus ? '🍅' : '☕'} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · Cyber Roadmap` : 'Cyber Roadmap';
+  const phase = focus ? 'f' + n2 : 'b' + n2;
+  if (phase !== st.timer.phase) { if (st.timer.phase) { toast(focus ? '🍅 ¡A por otro pomodoro!' : '☕ Descanso de 5 min: levántate y bebe agua'); try { if (Notification.permission === 'granted') new Notification('Cyber Roadmap', { body: focus ? 'Vuelve al foco 🍅' : 'Toca descanso ☕' }); } catch {} } st.timer.phase = phase; saveLocal(); }
 }, 1000);
 
 const FRASES = ['¡Hecho! 💪', 'Uno menos 🔥', 'Así se avanza ✨', 'Sigue así 🚀', 'Bien jugado 🎯'];
 function toast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 // ───────────── Vistas ─────────────
-const VISTAS = [['hoy', 'Hoy'], ['unir', 'UNIR'], ['tai', 'TAI'], ['ruta', 'Certificaciones'], ['cv', 'CV y portfolio']];
+const VISTAS = [['hoy', 'Hoy'], ['semana', 'Semana'], ['unir', 'UNIR'], ['tai', 'TAI'], ['ruta', 'Certificaciones'], ['cv', 'CV y portfolio']];
 let vista = location.hash.slice(1) || 'hoy';
 const card = (v, l, extra) => el('div', { className: 'kpi' }, el('b', { textContent: v }), el('span', { textContent: l }), extra);
 
@@ -164,7 +171,7 @@ function taskRow(x, parentArea) {
   const cb = el('input', { type: 'checkbox', checked: done, 'aria-label': 'Hecho' });
   cb.onchange = () => { if (x.perm) { st.tasks[x.k] = cb.checked; } setDone(x.k, cb.checked); if (cb.checked) toast(FRASES[Math.floor(Math.random() * FRASES.length)]); if (cb.checked && x.onDone) x.onDone(); if (!cb.checked && x.onUndo) x.onUndo(); save(); render(); };
   const run = st.timer?.k === x.k;
-  const tb = el('button', { className: 'tb' + (run ? ' on' : ''), textContent: run ? '■' : '▶', title: run ? 'Parar' : 'Empezar' }); tb.onclick = () => toggleTimer(x.k, x.area || parentArea);
+  const tb = el('button', { className: 'tb' + (run ? ' on' : ''), textContent: run ? '■' : '▶', title: run ? 'Parar' : 'Empezar' }); tb.onclick = () => toggleTimer(x.k, x.area || parentArea || 'Otros');
   return el('label', { className: 'task' + (done ? ' ok' : '') + (x.urg ? ' urg' : '') }, cb,
     el('span', { className: 'grow' }, el('span', { className: 'tt' }, (x.area || parentArea) ? el('span', { className: 'chip ' + (x.area || parentArea), textContent: x.area || parentArea }) : null, x.url ? link(x.url, x.t) : x.t), x.sub ? el('small', { textContent: x.sub }) : null), tb);
 }
@@ -200,9 +207,49 @@ function vHoy() {
     ...out.map(x => x.group
       ? el('div', { className: 'group' }, el('div', { className: 'gt', textContent: x.t }), el('small', { textContent: x.sub }), ...x.items.map(i => taskRow(i, x.area)))
       : taskRow(x)),
+    el('h2', { textContent: '反省 Hansei · reflexión del día' }), hanseiBox(),
     el('h2', { textContent: 'Últimos 14 días' }), heat(),
   ];
 }
+function hanseiBox() {
+  const d = today(), h = st.hansei[d] || {};
+  const mk = (k, ph) => { const t = el('textarea', { value: h[k] || '', placeholder: ph, rows: 2, maxLength: 500 }); t.onchange = () => { st.hansei[d] = { ...(st.hansei[d] || {}), [k]: t.value.slice(0, 500) }; save(); toast('Reflexión guardada'); }; return t; };
+  return el('div', { className: 'group hansei' }, mk('bien', '✅ ¿Qué ha ido bien hoy?'), mk('mejora', '🔧 ¿Qué mejoro mañana? (kaizen: un cambio pequeño)'));
+}
+
+// ───────────── Semana: agenda + Kaizen ─────────────
+function vSemana() {
+  const dias = [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() + i); return x; });
+  const agenda = el('div', { className: 'week' }, ...dias.map(x => {
+    const f = iso(x), dow = x.getDay() || 7;
+    const ev = [...UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f === f && !st.tasks['ent:' + e.i]).map(e => ({ c: 'urg', t: '📌 ' + e.t, s: asigName(e.asig) })),
+      ...UNIR.clases.filter(c => c.dow === dow).map(c => ({ c: 'cls', t: `🎓 ${c.h} ${asigName(c.asig)}` })),
+      ...UNIR.hitos.filter(h => h.f === f).map(h => ({ c: 'hito', t: '⭐ ' + h.t }))];
+    if (f >= UNIR.examenes.desde && f <= UNIR.examenes.hasta) ev.unshift({ c: 'urg', t: '📝 Periodo de exámenes UNIR' });
+    if (taiExamen() === f) ev.unshift({ c: 'urg', t: '📝 EXAMEN TAI' });
+    return el('div', { className: 'day' + (f === today() ? ' now' : '') }, el('div', { className: 'dh', textContent: x.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }) }),
+      ...(ev.length ? ev.map(e => el('div', { className: 'ev ' + e.c, title: e.s || '', textContent: e.t })) : [el('div', { className: 'ev free', textContent: 'Libre · repaso + TAI' })]));
+  }));
+  // Kaizen: esta semana vs la anterior
+  const rango = off => [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() - i - off); return iso(x); });
+  const sum = ds => { const m = {}; let t = 0; for (const d of ds) { t += Object.keys(st.log[d] || {}).length; for (const [a2, v] of Object.entries(st.mins[d] || {})) { const k2 = a2 === 'undefined' ? 'Otros' : a2; m[k2] = (m[k2] || 0) + v; } } return { t, m, min: Object.values(m).reduce((x, y) => x + y, 0) }; };
+  const A = sum(rango(0)), Bw = sum(rango(7));
+  const delta = (x, y) => y ? (x >= y ? `▲ +${x - y}` : `▼ ${x - y}`) : '';
+  const maxM = Math.max(1, ...Object.values(A.m));
+  const bars = el('div', { className: 'group' }, el('div', { className: 'gt', textContent: 'Minutos por área (7 días)' }),
+    ...(Object.keys(A.m).length ? Object.entries(A.m).sort((x, y) => y[1] - x[1]).map(([ar, v]) => el('div', { className: 'hbar' }, el('span', { className: 'chip ' + ar, textContent: ar }), el('div', { className: 'bar grow' }, el('i', { style: `width:${v / maxM * 100}%` })), el('b', { textContent: v + ' min' })))
+      : [el('small', { textContent: 'Usa ▶ en las tareas para medir tu tiempo.' })]));
+  const mejoras = rango(0).map(d => [d, st.hansei[d]?.mejora]).filter(x => x[1]);
+  return [
+    el('h2', { textContent: 'Próximos 7 días' }), agenda,
+    el('h2', { textContent: '改善 Kaizen · revisión semanal' }),
+    el('section', { className: 'kpis' }, card(A.t, `Tareas hechas ${delta(A.t, Bw.t)}`), card(A.min + ' min', `Tiempo medido ${delta(A.min, Bw.min)}`), card(racha() + ' 🔥', 'Racha actual'), card(rango(0).filter(d => st.hansei[d]).length + '/7', 'Días con reflexión')),
+    bars,
+    el('div', { className: 'group' }, el('div', { className: 'gt', textContent: 'Tus propuestas de mejora esta semana' }),
+      ...(mejoras.length ? mejoras.map(([d, t]) => el('div', { className: 'nota', textContent: `${d.slice(5)} · ${t}` })) : [el('small', { textContent: 'Escribe cada día en Hansei qué mejorarías: aquí verás el patrón.' })])),
+  ];
+}
+
 function heat() {
   const row = el('div', { className: 'heat' });
   for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = iso(d); const n = Object.keys(st.log[k] || {}).length; const m = Object.values(st.mins[k] || {}).reduce((a, b) => a + b, 0);
@@ -265,21 +312,23 @@ function vRuta() {
     const e = estado(i);
     const sel = el('select', { 'aria-label': 'Estado' }, Object.entries(ESTADOS).map(([v, l]) => el('option', { value: v, textContent: l, selected: v === e })));
     sel.onchange = () => { st.items[i.id] = { estado: sel.value, fecha: today() }; save(); render(); };
-    return el('li', { className: 'it ' + e }, sel, el('div', {}, el('div', { className: 't' }, link(i.url, i.t)),
+    const li = el('li', { className: 'it ' + e }, sel, el('div', {}, el('div', { className: 't' }, link(i.url, i.t)),
       el('div', { className: 'meta' }, el('span', { className: 'tag', textContent: i.area }), el('span', { className: 'tag ' + i.coste, textContent: i.coste }), i.badge !== 'no' ? el('span', { className: 'tag badge', textContent: 'badge ' + i.badge }) : null),
       i.nota ? el('div', { className: 'nota', textContent: i.nota }) : null));
+    li.dataset.e = e === 'parked' ? 'todo' : e; return li;
   });
   return [
     el('section', { className: 'kpis' }, card(Math.round(done / act.length * 100) + ' %', `Ruta activa (${done}/${act.length})`), card(doing, `En curso (límite ${WIP_LIMIT})`), card(ITEMS.filter(i => estado(i) === 'done' && i.badge !== 'no').length, 'Credenciales con badge')),
     doing > WIP_LIMIT ? el('div', { className: 'mode tai', textContent: `Tienes ${doing} cosas en curso. Cierra alguna antes de empezar otra: el máximo son ${WIP_LIMIT}.` }) : null,
-    fb, el('ul', {}, ...rows),
+    fb, fase === 'A' ? el('ul', {}, ...rows) : el('div', { className: 'kanban' }, ...[['todo', 'Pendiente'], ['doing', `En curso · WIP ${doing}/${WIP_LIMIT}`], ['done', 'Hecho']].map(([e, l]) =>
+      el('div', { className: 'col' + (e === 'doing' && doing > WIP_LIMIT ? ' over' : '') }, el('div', { className: 'colh', textContent: l }), el('ul', {}, ...rows.filter(r => r.dataset.e === e))))),
   ];
 }
 
 function vCv() {
   return [
     el('h2', { textContent: 'Tareas de CV y marca personal' }),
-    ...TASKS.map(t => taskRow({ k: t.id, perm: true, t: t.t, checked: t.hecho || !!st.tasks[t.id] })),
+    ...TASKS.map(t => taskRow({ k: t.id, perm: true, area: 'CV', t: t.t, checked: t.hecho || !!st.tasks[t.id] })),
     el('h2', { textContent: 'Proyectos de portfolio (GitHub)' }),
     el('ul', {}, ...PROJECTS.map(p => el('li', { className: 'it' }, el('span', { textContent: '◆' }), el('div', {}, el('div', { className: 't', textContent: p.t }), el('div', { className: 'nota', textContent: p.stack }))))),
     el('h2', { textContent: 'Sincronización privada' }), vSync(),
@@ -308,9 +357,17 @@ function vSync() {
   return box;
 }
 
+// ───────────── Tema claro/oscuro ─────────────
+const THEMES = ['auto', 'light', 'dark'], TI = { auto: '🌓', light: '☀️', dark: '🌙' };
+const getTheme = () => { try { return localStorage.getItem('cyberRoadmap.theme') || 'auto'; } catch { return 'auto'; } };
+function applyTheme() { const t = getTheme(); document.documentElement.dataset.theme = t; const b = document.getElementById('theme'); if (b) { b.textContent = TI[t]; b.title = 'Tema: ' + t; }
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#070b16' : '#f4f6fb'); }
+document.getElementById('theme').onclick = () => { const t = THEMES[(THEMES.indexOf(getTheme()) + 1) % 3]; try { localStorage.setItem('cyberRoadmap.theme', t); } catch {} applyTheme(); toast('Tema: ' + { auto: 'automático', light: 'claro', dark: 'oscuro' }[t]); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); applyTheme();
+
 function render() {
   document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l]) => { const b = el('button', { textContent: l, 'aria-pressed': String(v === vista) }); b.onclick = () => { vista = v; location.hash = v; render(); }; return b; }));
-  const f = { hoy: vHoy, unir: vUnir, tai: vTai, ruta: vRuta, cv: vCv }[vista] || vHoy;
+  const f = { hoy: vHoy, semana: vSemana, unir: vUnir, tai: vTai, ruta: vRuta, cv: vCv }[vista] || vHoy;
   document.getElementById('view').replaceChildren(...f().filter(Boolean));
   setSync(syncState);
 }
