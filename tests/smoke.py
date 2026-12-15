@@ -1,0 +1,51 @@
+"""QA de humo: carga cada vista en claro/oscuro y móvil/escritorio, simula TAI Campus y la API de GitHub
+(incluido un conflicto 409) y falla ante cualquier error de JavaScript o de consola."""
+import json, base64, sys, subprocess, time, datetime as dt
+from playwright.sync_api import sync_playwright
+BASE = "http://localhost:8765/"
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1.5)
+hoy = dt.date.today().isoformat()
+remoto = {"perfil": {"unir": {"entregas": [{"f": hoy, "h": "23:59", "asig": "apt", "t": "Entrega de prueba"}],
+          "clasesFechadas": [{"f": hoy, "h": "17:00–18:00", "asig": "arq"}], "tests": [], "eventos": [], "temas": {"apt": 10}},
+          "notas": {}, "tareas": [], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
+          "estado": None}
+st = {"sha": "s0", "conflict": True, "puts": 0}
+def api(route, req):
+    if req.method == "GET":
+        c = base64.b64encode(json.dumps(remoto).encode()).decode()
+        return route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": c, "sha": st["sha"], "size": 10}))
+    if st["conflict"]:
+        st["conflict"] = False; return route.fulfill(status=409, body="{}")
+    st["puts"] += 1; st["sha"] = f"s{st['puts']}"
+    route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": {"sha": st["sha"]}}))
+errores = []
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for vp, scheme in [({"width": 1200, "height": 900}, "dark"), ({"width": 390, "height": 844}, "light")]:
+            ctx = b.new_context(viewport=vp, color_scheme=scheme); ctx.route("https://api.github.com/**", api)
+            pg = ctx.new_page()
+            pg.on("pageerror", lambda e: errores.append(f"pageerror: {e}"))
+            pg.on("console", lambda m: m.type == "error" and "409" not in m.text and errores.append(f"console: {m.text}"))
+            pg.goto(BASE)
+            pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST');
+                           localStorage.setItem('tai_temario_check', JSON.stringify({'I-1': Date.now()}));
+                           localStorage.setItem('tai_hist', JSON.stringify([{tit:'t', fecha: Date.now(), nota: 80}]));""")
+            for v in ["hoy", "semana", "unir", "tai", "ruta", "cv"]:
+                pg.goto(BASE + "#" + v); pg.reload(); pg.wait_for_timeout(900)
+                assert pg.locator("#view").inner_text().strip(), f"vista vacía: {v}"
+            pg.goto(BASE + "#hoy"); pg.reload(); pg.wait_for_timeout(1200)
+            assert pg.locator(".aviso").count() >= 1, "no aparece el aviso del BOE"
+            assert "Entrega de prueba" in pg.content(), "no se aplican las entregas privadas"
+            pg.locator("label.task input").first.click(); pg.wait_for_timeout(3500)
+            assert "Sincronizado" in pg.locator("#sync").inner_text(), "la sincronización no termina tras el 409"
+            pg.goto(BASE + "#tai"); pg.reload(); pg.wait_for_timeout(900)
+            assert pg.locator(".kpi b").first.inner_text().startswith("1/"), "no se lee el progreso de TAI Campus"
+            ctx.close()
+        b.close()
+finally:
+    srv.terminate()
+if errores:
+    print("\n".join(errores)); sys.exit("❌ Errores en el navegador")
+print(f"✅ QA de humo superado (PUTs: {st['puts']})")

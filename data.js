@@ -1,7 +1,7 @@
 // Catálogo inicial de la ruta. Versión de datos: subir DATA_VERSION al cambiar el catálogo.
 // estado: done | doing | todo | parked   ·   fase: 0 (hecho) 1 (ahora) 2 (año 2) 3 (año 3+) A (aparcado)
 // coste: gratis | bonificable | pago   ·   badge: credly | ms | propio | no
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
 
 export const ITEMS = [
   // ── HECHO ───────────────────────────────────────────
@@ -55,6 +55,17 @@ export const ITEMS = [
   { id:"lp-airtp", t:"AIRTP+ – AI Red Teaming Professional (Learn Prompting)", area:"IA · Red Team", fase:3, estado:"todo", coste:"pago", badge:"propio", url:"https://learnprompting.org/certificates/ai-red-teaming-professional-certification", nota:"Examen práctico de 24 h. Es caro: solo si te orientas a Red Team de IA.", aporte:"Credencial específica de AI Red Teaming." },
   { id:"cllmsp-dudosa", t:"CLLMSP / CLLMSE «gratis» que circulan por LinkedIn", area:"IA · Red Team", fase:"A", estado:"parked", coste:"gratis", badge:"no", url:"https://www.linkedin.com/", nota:"Credibilidad dudosa y sin respaldo de la industria: no gastes tiempo.", aporte:"—" },
 
+  // ── Huecos cubiertos (16-dic-2026): SIEM, Python, Linux/Windows, CTI, asignaturas ──
+  { id:"ms-sentinel", t:"MS Applied Skills – Configure SIEM security operations using Microsoft Sentinel", area:"Blue Team · SIEM", fase:1, estado:"todo", coste:"gratis", badge:"ms", url:"https://learn.microsoft.com/credentials/applied-skills/configure-siem-security-operations-using-microsoft-sentinel", nota:"Laboratorio práctico: workspace, conectores, reglas analíticas y automatización. Requiere algo de KQL.", aporte:"SIEM y KQL: lo que más se pregunta en las entrevistas de Blue Team. Cierra el hueco principal." },
+  { id:"splunk-free", t:"Splunk – Intro to Splunk + Using Fields + Scheduling Reports & Alerts (eLearning gratis)", area:"Blue Team · SIEM", fase:2, estado:"todo", coste:"gratis", badge:"propio", url:"https://www.splunk.com/en_us/training/free-courses/overview.html", nota:"Como alumno de la UNIR, revisa el programa Splunk Pledge (workplus.splunk.com) por si te da labs y certificación gratis.", aporte:"El segundo SIEM más pedido; con Sentinel cubres los dos mundos." },
+  { id:"cisco-pe1", t:"Cisco NetAcad – Python Essentials 1 (badge Credly; prepara la PCEP)", area:"Automatización", fase:1, estado:"todo", coste:"gratis", badge:"credly", url:"https://www.netacad.com/courses/python-essentials-1", nota:"≈30 h. El examen PCEP es de pago y opcional.", aporte:"Acredita el Python que ya usas en tus labs; base para la automatización SOAR de tu stack." },
+  { id:"angeles-linux", t:"CCN-CERT Ángeles – Curso básico de fundamentos Linux", area:"Sistemas", fase:1, estado:"todo", coste:"gratis", badge:"propio", url:"https://angeles.ccn-cert.cni.es/elearning/course/view.php?id=533", nota:"Recuperado de Aparcado.", aporte:"Linux es la base de cualquier puesto Blue Team o de ingeniería, y cuenta para el temario del TAI." },
+  { id:"angeles-windows", t:"CCN-CERT Ángeles – Seguridad en entornos Windows (STIC)", area:"Sistemas", fase:2, estado:"todo", coste:"gratis", badge:"propio", url:"https://angeles.ccn-cert.cni.es/elearning/course/view.php?id=5", nota:"Recuperado de Aparcado.", aporte:"Hardening de Windows con criterios del CCN: útil para el ENS y en entrevistas." },
+  { id:"arcx-cti101", t:"arcX – Cyber Threat Intelligence 101 (certificado FTIA)", area:"Threat Intelligence", fase:2, estado:"todo", coste:"gratis", badge:"propio", url:"https://arcx.io/courses/cyber-threat-intelligence-101", nota:"Proveedor acreditado por CREST; examen final.", aporte:"Base de CTI para tu función de ciberinteligencia proactiva y para la asignatura de APT." },
+  { id:"attackiq-cti", t:"AttackIQ – Foundations of Cyber Threat Intelligence (badge Credly)", area:"Threat Intelligence", fase:2, estado:"todo", coste:"gratis", badge:"credly", url:"https://www.academy.attackiq.com/", nota:"", aporte:"CTI aplicada a MITRE ATT&CK, junto con el curso de arcX." },
+  { id:"owasp-masvs", t:"OWASP MASVS/MASTG – estándar de seguridad en apps móviles (lectura y labs)", area:"Asignaturas", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://mas.owasp.org/", nota:"Apoyo para Seguridad en Aplicaciones Móviles.", aporte:"Lleva tu asignatura al estándar real del sector: queda bien en el portfolio." },
+  { id:"mitre-attack", t:"MITRE ATT&CK + ATT&CK Navigator (mapear las APT de la asignatura)", area:"Asignaturas", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://attack.mitre.org/", nota:"Apoyo para Amenazas Persistentes Avanzadas.", aporte:"El lenguaje común de Red y Blue Team; lo usarás en Sentinel, CTI y la asignatura." },
+
   // ── APARCADO (no dispersarse) ────────────────────────
   { id:"isaca-csx", t:"ISACA CSX Fundamentals", area:"Fundamentos", fase:"A", estado:"parked", coste:"pago", badge:"credly", url:"https://www.isaca.org/", nota:"Se solapa con Security+." },
   { id:"isc2-cc", t:"(ISC)² CC", area:"Fundamentos", fase:"A", estado:"parked", coste:"pago", badge:"credly", url:"https://www.isc2.org/Certifications/CC", nota:"Sin examen gratis; Security+ te aporta más." },
@@ -62,7 +73,7 @@ export const ITEMS = [
   { id:"ceh", t:"CEH", area:"Red Team", fase:"A", estado:"parked", coste:"pago", badge:"credly", url:"https://www.eccouncil.org/", nota:"Cara y teórica; solo si la exige una licitación." },
   { id:"qualys", t:"Qualys VMDR", area:"Vulnerabilidades", fase:"A", estado:"parked", coste:"gratis", badge:"propio", url:"https://www.qualys.com/training/", nota:"Hacer solo si una oferta concreta pide Qualys." },
   { id:"autopsy", t:"Autopsy Basics", area:"DFIR", fase:"A", estado:"parked", coste:"gratis", badge:"no", url:"https://www.autopsy.com/support/training/", nota:"LetsDefend/CDSA ya cubren DFIR." },
-  { id:"angeles-resto", t:"Resto de cursos de CCN-CERT Ángeles (concienciación, gamificación…)", area:"Concienciación", fase:"A", estado:"parked", coste:"gratis", badge:"propio", url:"https://angeles.ccn-cert.cni.es/elearning/", nota:"Útiles para concienciación, poco peso en el CV." },
+  { id:"angeles-resto", t:"Resto de cursos de CCN-CERT Ángeles (concienciación, gamificación…; Linux y Windows ya recuperados)", area:"Concienciación", fase:"A", estado:"parked", coste:"gratis", badge:"propio", url:"https://angeles.ccn-cert.cni.es/elearning/", nota:"Útiles para concienciación, poco peso en el CV." },
 ];
 
 export const TASKS = [
