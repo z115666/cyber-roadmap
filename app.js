@@ -23,7 +23,7 @@ function schedulePush() { if (!getToken() || !perfil) return; clearTimeout(pushT
 async function doPush(retry = true) {
   try { sha = await push({ formato: 'cyber-roadmap-data/1', perfil, estado: st, actualizado: new Date().toISOString() }, sha); setSync('ok'); }
   catch (e) {
-    if (e.conflict && retry) { try { const r = await pull(); sha = r.sha; if (r.data?.estado) st = merge(st, r.data.estado); saveLocal(); return doPush(false); } catch {} }
+    if (e.conflict && retry) { try { const r = await pull(); sha = r.sha; if (r.data?.perfil) { perfil = r.data.perfil; applyPerfil(perfil); } if (r.data?.estado) st = merge(st, r.data.estado); saveLocal(); return doPush(false); } catch {} }
     console.warn('sync', e.message); setSync('error');
   }
 }
@@ -186,6 +186,10 @@ function vHoy() {
       el('p', { textContent: fecha.charAt(0).toUpperCase() + fecha.slice(1) + ` · ${ok} de ${total} tareas del plan de hoy` }),
       el('p', { textContent: pct === 100 ? 'Plan del día completado 🎉' : pct >= 50 ? 'Vas por buen camino, no pares.' : 'Empieza por lo que está en rojo.' }))),
     el('div', { className: 'mode ' + m, textContent: banner }),
+    ...(perfil?.avisos || []).filter(v => !v.visto && !st.tasks['aviso:' + v.id]).map(v => {
+      const ok = el('button', { className: 'tb', textContent: '✓', title: 'Marcar como visto' }); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
+      return el('div', { className: 'aviso' }, el('span', { textContent: '🔔' }), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
+    }),
     el('section', { className: 'kpis' },
       card(dEx > 0 ? dEx + ' d' : 'Ya', 'Exámenes UNIR (15–28 feb)'),
       card(te ? days(te) + ' d' : '¿?', te ? 'Examen TAI' : 'TAI: fecha sin publicar'),
