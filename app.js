@@ -328,6 +328,8 @@ function vRuta() {
     el('section', { className: 'kpis' }, card(Math.round(done / act.length * 100) + ' %', `Ruta activa (${done}/${act.length})`), card(doing, `En curso (límite ${WIP_LIMIT})`), card(ITEMS.filter(i => estado(i) === 'done' && i.badge !== 'no').length, 'Credenciales con badge')),
     doing > WIP_LIMIT ? el('div', { className: 'mode tai', textContent: `Tienes ${doing} cosas en curso. Cierra alguna antes de empezar otra: el máximo son ${WIP_LIMIT}.` }) : null,
     el('div', { className: 'row' }, ...[['kanban', '▦ Kanban'], ['tema', '◫ Por temática']].map(([v, l]) => { const b = el('button', { className: 'seg' + ((st.cfg.rutaVista || 'kanban') === v ? ' on' : ''), textContent: l }); b.onclick = () => { st.cfg.rutaVista = v; save(); render(); }; return b; })),
+    botonesClaude(),
+    el('div', { className: 'row' }, ...['gratis', 'bonificable', 'pago'].map(c => el('span', { className: 'tag ' + c, textContent: `${c}: ${ITEMS.filter(i => i.coste === c && i.fase !== 'A').length}` }))),
     fb, (st.cfg.rutaVista === 'tema') ? el('div', {}, ...[...new Set(rows.map(r => r.dataset.area))].sort((x, y) => (y.startsWith('IA') - x.startsWith('IA')) || x.localeCompare(y)).map(ar => el('div', { className: 'group' }, el('div', { className: 'gt', textContent: `${ar} · ${rows.filter(r => r.dataset.area === ar && r.dataset.e === 'done').length}/${rows.filter(r => r.dataset.area === ar).length}` }), el('ul', {}, ...rows.filter(r => r.dataset.area === ar))))) : fase === 'A' ? el('ul', {}, ...rows) : el('div', { className: 'kanban' }, ...[['todo', 'Pendiente'], ['doing', `En curso · WIP ${doing}/${WIP_LIMIT}`], ['done', 'Hecho']].map(([e, l]) =>
       el('div', { className: 'col' + (e === 'doing' && doing > WIP_LIMIT ? ' over' : '') }, el('div', { className: 'colh', textContent: l }), el('ul', {}, ...rows.filter(r => r.dataset.e === e))))),
   ];
@@ -343,6 +345,26 @@ function vCv() {
     el('h2', { textContent: 'Copia de seguridad' }),
     el('div', { className: 'row' }, el('button', { textContent: 'Exportar JSON', onclick: exportar }), el('button', { textContent: 'Importar JSON', onclick: () => document.getElementById('file').click() })),
   ];
+}
+
+// ───────────── Optimizar con Claude: prompt con tu estado (sin secretos) ─────────────
+function promptClaude(modo) {
+  const by = s => ITEMS.filter(i => estado(i) === s).map(i => `- ${i.t} [${i.area}; ${i.coste}]`).join('\n') || '- (ninguna)';
+  const tests = taiTests().slice(-5).map(t => `${t.f}: ${t.n.toFixed(1)}`).join(', ') || 'sin tests';
+  const ctx = `Contexto (Cyber Roadmap, ${today()}):
+Objetivo: Cybersecurity Engineer (Blue Team / Cloud Security / IA segura), remoto. Ya tengo ISO 27001 Auditor Interno y Auditor Líder (AENOR, IQNet).
+Grado UNIR: exámenes ${UNIR.examenes.desde}–${UNIR.examenes.hasta}. Oposición TAI: ${taiStudied().size}/${TAI.temas} temas; últimos tests: ${tests}.
+EN CURSO:\n${by('doing')}\nHECHO:\n${by('done')}\nPENDIENTE:\n${by('todo')}`;
+  const pide = modo === 'buscar'
+    ? 'Busca en la web certificaciones y cursos NUEVOS o actualizados (últimos 3 meses) de ciberseguridad e IA que sean GRATIS o con badge oficial y que no estén en mis listas. Para cada uno: nombre, emisor, gratis/pago, badge, horas, enlace oficial y qué aporta a mi stack. Descarta los de credibilidad dudosa.'
+    : 'Revisa mi ruta y optimízala: qué recortar, qué reordenar y qué priorizar las próximas 4 semanas, teniendo en cuenta los exámenes de la UNIR y el TAI. Máximo 3 cosas en curso. Sé concreto.';
+  return ctx + '\n\n' + pide;
+}
+function botonesClaude() {
+  const mk = (txt, modo) => { const b = el('button', { textContent: txt }); b.onclick = async () => {
+    const p = promptClaude(modo); try { await navigator.clipboard.writeText(p); } catch {}
+    window.open('https://claude.ai/new?q=' + encodeURIComponent(p), '_blank', 'noopener'); toast('Abriendo Claude (prompt copiado también)'); }; return b; };
+  return el('div', { className: 'row' }, mk('🔎 Buscar cursos nuevos con Claude', 'buscar'), mk('🧭 Optimizar mi ruta con Claude', 'optimizar'));
 }
 
 function vSync() {
