@@ -320,13 +320,15 @@ function vRuta() {
     sel.onchange = () => { st.items[i.id] = { estado: sel.value, fecha: today() }; save(); render(); };
     const li = el('li', { className: 'it ' + e }, sel, el('div', {}, el('div', { className: 't' }, link(i.url, i.t)),
       el('div', { className: 'meta' }, el('span', { className: 'tag', textContent: i.area }), el('span', { className: 'tag ' + i.coste, textContent: i.coste }), i.badge !== 'no' ? el('span', { className: 'tag badge', textContent: 'badge ' + i.badge }) : null),
-      i.nota ? el('div', { className: 'nota', textContent: i.nota }) : null));
-    li.dataset.e = e === 'parked' ? 'todo' : e; return li;
+      i.nota ? el('div', { className: 'nota', textContent: i.nota }) : null,
+      i.aporte && i.aporte !== '—' ? el('div', { className: 'aporte', textContent: '➜ ' + i.aporte }) : null));
+    li.dataset.e = e === 'parked' ? 'todo' : e; li.dataset.area = i.area; return li;
   });
   return [
     el('section', { className: 'kpis' }, card(Math.round(done / act.length * 100) + ' %', `Ruta activa (${done}/${act.length})`), card(doing, `En curso (límite ${WIP_LIMIT})`), card(ITEMS.filter(i => estado(i) === 'done' && i.badge !== 'no').length, 'Credenciales con badge')),
     doing > WIP_LIMIT ? el('div', { className: 'mode tai', textContent: `Tienes ${doing} cosas en curso. Cierra alguna antes de empezar otra: el máximo son ${WIP_LIMIT}.` }) : null,
-    fb, fase === 'A' ? el('ul', {}, ...rows) : el('div', { className: 'kanban' }, ...[['todo', 'Pendiente'], ['doing', `En curso · WIP ${doing}/${WIP_LIMIT}`], ['done', 'Hecho']].map(([e, l]) =>
+    el('div', { className: 'row' }, ...[['kanban', '▦ Kanban'], ['tema', '◫ Por temática']].map(([v, l]) => { const b = el('button', { className: 'seg' + ((st.cfg.rutaVista || 'kanban') === v ? ' on' : ''), textContent: l }); b.onclick = () => { st.cfg.rutaVista = v; save(); render(); }; return b; })),
+    fb, (st.cfg.rutaVista === 'tema') ? el('div', {}, ...[...new Set(rows.map(r => r.dataset.area))].sort((x, y) => (y.startsWith('IA') - x.startsWith('IA')) || x.localeCompare(y)).map(ar => el('div', { className: 'group' }, el('div', { className: 'gt', textContent: `${ar} · ${rows.filter(r => r.dataset.area === ar && r.dataset.e === 'done').length}/${rows.filter(r => r.dataset.area === ar).length}` }), el('ul', {}, ...rows.filter(r => r.dataset.area === ar))))) : fase === 'A' ? el('ul', {}, ...rows) : el('div', { className: 'kanban' }, ...[['todo', 'Pendiente'], ['doing', `En curso · WIP ${doing}/${WIP_LIMIT}`], ['done', 'Hecho']].map(([e, l]) =>
       el('div', { className: 'col' + (e === 'doing' && doing > WIP_LIMIT ? ' over' : '') }, el('div', { className: 'colh', textContent: l }), el('ul', {}, ...rows.filter(r => r.dataset.e === e))))),
   ];
 }
