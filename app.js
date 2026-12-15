@@ -45,7 +45,8 @@ function merge(a, b) {
 }
 function applyPerfil(p) {
   if (!p) return;
-  if (p.unir) for (const k of ['entregas', 'clases', 'hitos']) if (Array.isArray(p.unir[k])) UNIR[k].splice(0, UNIR[k].length, ...p.unir[k]);
+  if (p.unir) for (const k of ['entregas', 'clases', 'hitos', 'clasesFechadas', 'tests', 'eventos']) if (Array.isArray(p.unir[k])) { UNIR[k] ||= []; UNIR[k].splice(0, UNIR[k].length, ...p.unir[k]); }
+  if (p.unir?.temas) for (const as of UNIR.asignaturas) if (Number.isInteger(p.unir.temas[as.id]) && p.unir.temas[as.id] > 0 && p.unir.temas[as.id] <= 30) as.temas = p.unir.temas[as.id];
   if (p.notas) for (const it of ITEMS) if (typeof p.notas[it.id] === 'string') it.nota = p.notas[it.id];
   if (Array.isArray(p.tareas)) for (const t of p.tareas) if (!TASKS.some(x => x.id === t.id)) TASKS.unshift({ id: String(t.id), t: String(t.t), hecho: !!t.hecho });
   if (p.tai?.convocatoria) TAI.convocatoria = String(p.tai.convocatoria);
@@ -99,10 +100,13 @@ function planHoy() {
   // 1. Entregas en los próximos 10 días
   UNIR.entregas.forEach((e, i) => {
     const d = days(e.f); const k = 'ent:' + i;
-    if (d >= 0 && d <= 10 && !st.tasks[k]) out.push({ k, area: 'UNIR', urg: d <= 3, t: `Entrega ${d === 0 ? 'HOY' : 'en ' + d + ' días'}: ${e.t}`, sub: asigName(e.asig) + ' · ' + e.f, perm: true });
+    if (d >= 0 && d <= 10 && !st.tasks[k]) out.push({ k, area: 'UNIR', urg: d <= 3, t: `Entrega ${d === 0 ? 'HOY' : 'en ' + d + ' días'}: ${e.t}`, sub: asigName(e.asig) + ' · ' + e.f + (e.h ? ' ' + e.h : ''), perm: true });
   });
   // 2. Clases de hoy
-  UNIR.clases.filter(c => c.dow === dow).forEach(c => out.push({ k: 'clase:' + c.asig, area: 'UNIR', t: `Clase ${c.h}: ${asigName(c.asig)}`, sub: c.nota || 'En directo o grabada' }));
+  const clasesHoy = UNIR.clasesFechadas?.length ? UNIR.clasesFechadas.filter(c => c.f === today()) : UNIR.clases.filter(c => c.dow === dow);
+  clasesHoy.forEach(c => out.push({ k: 'clase:' + c.asig, area: 'UNIR', t: `Clase ${c.h}: ${asigName(c.asig)}`, sub: c.nota || 'En directo o grabada' }));
+  (UNIR.eventos || []).filter(e => e.f === today()).forEach((e, i) => out.push({ k: 'evt:' + e.f + i, area: 'UNIR', urg: true, t: `${e.h} · ${e.t}`, sub: 'Evento del campus' }));
+  (UNIR.tests || []).filter(x => days(x.f) >= 0 && days(x.f) <= 3 && !st.tasks[`test:${x.asig}:${x.tema}`]).forEach(x => out.push({ k: `test:${x.asig}:${x.tema}`, perm: true, area: 'UNIR', urg: days(x.f) <= 1, t: `Test Tema ${x.tema} cierra ${days(x.f) === 0 ? 'HOY' : 'en ' + days(x.f) + ' d'}: ${asigName(x.asig)}`, sub: x.f + ' ' + x.h }));
   // 3. Repaso UNIR: el tema que toca en cada asignatura
   const { ronda } = rondaUnir();
   // Tema del bloque = el primero con alguna asignatura sin repasar en esta ronda; se muestra en todas las que lo tengan
@@ -223,7 +227,9 @@ function vSemana() {
   const agenda = el('div', { className: 'week' }, ...dias.map(x => {
     const f = iso(x), dow = x.getDay() || 7;
     const ev = [...UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f === f && !st.tasks['ent:' + e.i]).map(e => ({ c: 'urg', t: '📌 ' + e.t, s: asigName(e.asig) })),
-      ...UNIR.clases.filter(c => c.dow === dow).map(c => ({ c: 'cls', t: `🎓 ${c.h} ${asigName(c.asig)}` })),
+      ...(UNIR.clasesFechadas?.length ? UNIR.clasesFechadas.filter(c => c.f === f) : UNIR.clases.filter(c => c.dow === dow)).map(c => ({ c: 'cls', t: `🎓 ${c.h} ${asigName(c.asig)}` })),
+      ...(UNIR.eventos || []).filter(e => e.f === f).map(e => ({ c: 'urg', t: `📅 ${e.h} ${e.t}` })),
+      ...(UNIR.tests || []).filter(x => x.f === f).map(x => ({ c: 'hito', t: `✏️ Test T${x.tema} ${asigName(x.asig)}` })),
       ...UNIR.hitos.filter(h => h.f === f).map(h => ({ c: 'hito', t: '⭐ ' + h.t }))];
     if (f >= UNIR.examenes.desde && f <= UNIR.examenes.hasta) ev.unshift({ c: 'urg', t: '📝 Periodo de exámenes UNIR' });
     if (taiExamen() === f) ev.unshift({ c: 'urg', t: '📝 EXAMEN TAI' });

@@ -73,14 +73,15 @@ export const UNIR = {
   examenes: { desde: "2027-02-15", hasta: "2027-02-28", extra: "2027-09-06" },
   repasoOficial: { desde: "2026-12-21", hasta: "2026-12-31" },
   asignaturas: [
-    { id:"apt",  t:"Amenazas Persistentes Avanzadas", temas:8 },
-    { id:"arq",  t:"Arquitecturas Seguras", temas:8 },
-    { id:"mov",  t:"Seguridad en Aplicaciones Móviles", temas:8 },
-    { id:"bbdd", t:"Seguridad en BBDD, Blockchain y Big Data", temas:8 },
-    { id:"wifi", t:"Seguridad en Comunicaciones Inalámbricas", temas:8 },
+    { id:"apt",  t:"Amenazas Persistentes Avanzadas", temas:10 },
+    { id:"arq",  t:"Arquitecturas Seguras", temas:10 },
+    { id:"mov",  t:"Seguridad en Aplicaciones Móviles", temas:10 },
+    { id:"bbdd", t:"Seguridad en BBDD, Blockchain y Big Data", temas:10 },
+    { id:"wifi", t:"Seguridad en Comunicaciones Inalámbricas", temas:10 },
   ],
   entregas: [],   // privadas: se cargan desde el repositorio de datos
   clases: [],     // privadas
+  clasesFechadas: [], tests: [], eventos: [],   // privados: sincronizados desde el iCal de Moodle por GitHub Actions
   hitos: [],      // privados
 };
 
