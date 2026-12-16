@@ -45,6 +45,9 @@ function merge(a, b) {
 }
 function applyPerfil(p) {
   if (!p) return;
+  if (p.unir?.material && typeof p.unir.material === 'object') UNIR.material = p.unir.material;
+  const clean = s => String(s).replace(/^["“”'«]+|["“”'»]+$/g, '').trim();
+  for (const k of ['entregas', 'eventos']) for (const e of (p.unir?.[k] || [])) e.t = clean(e.t);
   if (p.unir) for (const k of ['entregas', 'clases', 'hitos', 'clasesFechadas', 'tests', 'eventos']) if (Array.isArray(p.unir[k])) { UNIR[k] ||= []; UNIR[k].splice(0, UNIR[k].length, ...p.unir[k]); }
   if (p.unir?.temas) for (const as of UNIR.asignaturas) if (Number.isInteger(p.unir.temas[as.id]) && p.unir.temas[as.id] > 0 && p.unir.temas[as.id] <= 30) as.temas = p.unir.temas[as.id];
   if (p.notas) for (const it of ITEMS) if (typeof p.notas[it.id] === 'string') it.nota = p.notas[it.id];
@@ -74,7 +77,7 @@ const days = f => Math.round((new Date(f + 'T00:00') - new Date(today() + 'T00:0
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.includes('-') ? n.setAttribute(k, v) : (n[k] = v); kids.flat().forEach(k => k != null && k !== false && n.append(k)); return n; };
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
 const link = (u, txt) => { const s = safeUrl(u); return s ? el('a', { href: s, target: '_blank', rel: 'noopener noreferrer', textContent: txt }) : txt; };
-const asigName = id => UNIR.asignaturas.find(a => a.id === id)?.t || id;
+const asigName = id => UNIR.asignaturas.find(a => a.id === id)?.t || ({ general: 'TFG / Campus' }[id] || id);
 const estado = it => st.items[it.id]?.estado || it.estado;
 const isDone = k => !!st.log[today()]?.[k];
 const setDone = (k, v) => { const d = today(); st.log[d] ||= {}; if (v) st.log[d][k] = true; else delete st.log[d][k]; save(); };
@@ -164,7 +167,7 @@ const FRASES = ['¡Hecho! 💪', 'Uno menos 🔥', 'Así se avanza ✨', 'Sigue 
 function toast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 // ───────────── Vistas ─────────────
-const VISTAS = [['hoy', 'Hoy'], ['semana', 'Semana'], ['unir', 'UNIR'], ['tai', 'TAI'], ['ruta', 'Certificaciones'], ['cv', 'CV y portfolio']];
+const VISTAS = [['hoy', 'Hoy', '☀️'], ['semana', 'Semana', '🗓️'], ['unir', 'UNIR', '🎓'], ['tai', 'TAI', '🏛️'], ['ruta', 'Certificaciones', '🏅'], ['cv', 'CV y portfolio', '💼']];
 let vista = location.hash.slice(1) || 'hoy';
 const card = (v, l, extra) => el('div', { className: 'kpi' }, el('b', { textContent: v }), el('span', { textContent: l }), extra);
 
@@ -192,11 +195,13 @@ function vHoy() {
   const pct = total ? Math.round(ok / total * 100) : 100;
   const h = new Date().getHours(), saludo = h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
   const ring = el('div', { className: 'ring' }, el('b', { textContent: pct + '%' })); ring.style.setProperty('--p', pct);
+  if (pct === 100 && total && st.cfg.confetti !== today()) { st.cfg.confetti = today(); saveLocal(); setTimeout(confetti, 300); }
   return [
     el('div', { className: 'hero' }, ring, el('div', {}, el('h2', { textContent: `${saludo}, Alberto` }),
       el('p', { textContent: fecha.charAt(0).toUpperCase() + fecha.slice(1) + ` · ${ok} de ${total} tareas del plan de hoy` }),
       el('p', { textContent: pct === 100 ? 'Plan del día completado 🎉' : pct >= 50 ? 'Vas por buen camino, no pares.' : 'Empieza por lo que está en rojo.' }))),
     el('div', { className: 'mode ' + m, textContent: banner }),
+    focusCard(out),
     ...(perfil?.avisos || []).filter(v => !v.visto && !st.tasks['aviso:' + v.id]).map(v => {
       const ok = el('button', { className: 'tb', textContent: '✓', title: 'Marcar como visto' }); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
       return el('div', { className: 'aviso' }, el('span', { textContent: '🔔' }), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
@@ -215,6 +220,18 @@ function vHoy() {
     el('h2', { textContent: 'Últimos 14 días' }), heat(),
   ];
 }
+// Siguiente acción: lo urgente primero, luego el primer pendiente (one-piece flow)
+function focusCard(out) {
+  const flat = out.flatMap(x => x.group ? x.items.map(i => ({ ...i, area: x.area })) : [x]);
+  const done = x => 'checked' in x ? x.checked : x.perm ? !!st.tasks[x.k] : isDone(x.k);
+  const nx = flat.find(x => x.urg && !done(x)) || flat.find(x => !done(x));
+  if (!nx) return el('div', { className: 'focus doneall' }, el('b', { textContent: '🎉 Todo el plan de hoy está hecho' }), el('small', { textContent: 'Escribe tu Hansei y descansa: mañana más.' }));
+  const run = st.timer?.k === nx.k;
+  const go = el('button', { className: 'go', textContent: run ? '■ Parar' : '▶ Empezar 25 min' }); go.onclick = () => toggleTimer(nx.k, nx.area || 'Otros');
+  return el('div', { className: 'focus' + (nx.urg ? ' urg' : '') }, el('small', { textContent: 'SIGUIENTE ACCIÓN' }), el('b', { textContent: nx.t }), nx.sub ? el('small', { textContent: nx.sub }) : null, go);
+}
+function confetti() { const c = el('div', { className: 'confetti', 'aria-hidden': 'true' }); for (let i = 0; i < 40; i++) { const s = el('i', { textContent: ['🎉', '✨', '🔥', '⭐'][i % 4] }); s.style.left = Math.random() * 100 + '%'; s.style.animationDelay = Math.random() * .6 + 's'; c.append(s); } document.body.append(c); setTimeout(() => c.remove(), 2600); }
+
 function hanseiBox() {
   const d = today(), h = st.hansei[d] || {};
   const mk = (k, ph) => { const t = el('textarea', { value: h[k] || '', placeholder: ph, rows: 2, maxLength: 500 }); t.onchange = () => { st.hansei[d] = { ...(st.hansei[d] || {}), [k]: t.value.slice(0, 500) }; save(); toast('Reflexión guardada'); }; return t; };
@@ -270,15 +287,20 @@ function vUnir() {
     el('div', { className: 'mode normal', textContent: `Exámenes: del ${UNIR.examenes.desde} al ${UNIR.examenes.hasta} (eliges el día y la sede en el campus). Extraordinaria: semana del ${UNIR.examenes.extra}.` }),
     el('h2', { textContent: 'Entregas pendientes' }),
     ...prox.map(e => taskRow({ k: 'ent:' + e.i, perm: true, area: 'UNIR', urg: days(e.f) <= 3, t: e.t, sub: `${asigName(e.asig)} · ${e.f} (${days(e.f)} días)` })),
-    el('h2', { textContent: 'Repaso por temas (pulsa una casilla para marcar el repaso de hoy)' }),
+    el('h2', { textContent: 'Repaso por temas' }), el('p', { className: 'nota', textContent: 'Pulsa un tema para anotar un repaso hoy · 📗 apuntes definitivos · 🧩 material interactivo · pasa el ratón para ver el título' }),
     ...UNIR.asignaturas.map(a => {
       const n = nTemas(a), exam = st.cfg['exam_' + a.id] || '';
       const inp = el('input', { type: 'date', value: exam, 'aria-label': 'Fecha de examen' }); inp.onchange = () => { st.cfg['exam_' + a.id] = inp.value; save(); render(); };
       const nt = el('input', { type: 'number', min: 1, max: 20, value: n, className: 'num', 'aria-label': 'Número de temas' }); nt.onchange = () => { st.cfg['temas_' + a.id] = Math.max(1, Math.min(20, +nt.value || a.temas)); save(); render(); };
       const temas = el('div', { className: 'temas' });
-      for (let k = 1; k <= n; k++) { const r = (st.unir[a.id]?.[k] || []).length; const b = el('button', { className: 'tema r' + Math.min(3, r), textContent: `T${k}${r ? ' ×' + r : ''}`, title: (st.unir[a.id]?.[k] || []).join(', ') || 'Sin repasar' });
+      let rep = 0, defs = 0;
+      for (let k = 1; k <= n; k++) { const r = (st.unir[a.id]?.[k] || []).length; if (r) rep++; const mt = UNIR.material?.[a.id]?.[k] || {}; if (mt.definitivo) defs++;
+        const ic = (mt.definitivo ? '📗' : '') + (mt.interactivo ? '🧩' : '');
+        const b = el('button', { className: 'tema r' + Math.min(3, r) + (mt.definitivo ? ' def' : ''), textContent: `T${k}${ic ? ' ' + ic : ''}${r ? ' ×' + r : ''}`, title: `${mt.titulo || 'Tema ' + k}\n${mt.definitivo ? '📗 Apuntes definitivos listos' : '⏳ Sin apuntes definitivos aún'}${mt.interactivo ? '\n🧩 Material interactivo' : ''}\nRepasos: ${(st.unir[a.id]?.[k] || []).join(', ') || 'ninguno'}` });
         b.onclick = () => { st.unir[a.id] ||= {}; (st.unir[a.id][k] ||= []).push(today()); save(); render(); }; temas.append(b); }
-      return el('div', { className: 'group' }, el('div', { className: 'gt', textContent: a.t }),
+      const pr = Math.round(rep / n * 100);
+      return el('div', { className: 'group subj' }, el('div', { className: 'gt', textContent: a.t }),
+        el('div', { className: 'subjbar' }, el('div', { className: 'bar grow' }, el('i', { style: `width:${pr}%` })), el('small', { textContent: `${rep}/${n} temas repasados · ${defs}/${n} con apuntes definitivos` })),
         el('div', { className: 'row' }, el('small', { textContent: 'Examen:' }), inp, exam ? el('small', { textContent: `(${days(exam)} días)` }) : null, el('small', { textContent: 'Temas:' }), nt), temas);
     }),
     el('h2', { textContent: 'Hitos' }),
@@ -396,7 +418,7 @@ document.getElementById('theme').onclick = () => { const t = THEMES[(THEMES.inde
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); applyTheme();
 
 function render() {
-  document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l]) => { const b = el('button', { textContent: l, 'aria-pressed': String(v === vista) }); b.onclick = () => { vista = v; location.hash = v; render(); }; return b; }));
+  document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l, ic]) => { const b = el('button', { className: 'tab', title: l, 'aria-pressed': String(v === vista) }, el('span', { className: 'ic', textContent: ic }), el('span', { className: 'lb', textContent: l })); b.onclick = () => { vista = v; location.hash = v; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; return b; }));
   const f = { hoy: vHoy, semana: vSemana, unir: vUnir, tai: vTai, ruta: vRuta, cv: vCv }[vista] || vHoy;
   document.getElementById('view').replaceChildren(...f().filter(Boolean));
   setSync(syncState);
