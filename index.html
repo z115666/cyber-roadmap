@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="description" content="Plan diario de estudio en ciberseguridad: Grado UNIR, oposición TAI y ruta de certificaciones.">
 <meta name="theme-color" content="#101317">
 <title>Cyber Roadmap · Alberto Alba</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -68,7 +69,7 @@ nav#tabs .tab[aria-pressed=true]{color:var(--tx);border-bottom-color:var(--ac);f
 nav#tabs .tab[aria-pressed=true] svg{color:var(--ac-tx)}
 nav#tabs .sh{display:none}
 
-main{max-width:1080px;margin:auto;padding:16px 20px 72px;animation:in .25s ease-out}
+main{max-width:1080px;min-height:100dvh;margin:auto;padding:16px 20px 72px;animation:in .25s ease-out}
 @keyframes in{from{opacity:0}to{opacity:1}}
 footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 20px;border-top:1px solid var(--line);max-width:1080px;margin:auto}
 
@@ -105,6 +106,7 @@ main p>a:hover{text-decoration:underline}
 .rmk.sel::before{background:var(--ac)}
 .rmk .lbl{position:absolute;bottom:38px;left:50%;white-space:nowrap;font-size:12px;font-weight:600;color:var(--tx)}
 .rmk .lbl.der{transform:translateX(-100%)}
+.rinfo small{flex-basis:100%}
 .rinfo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 0 0;font-size:14px;min-height:44px}
 .rinfo b{font-weight:600}
 .rinfo button{border:1px solid var(--line2);background:var(--s1);border-radius:var(--r2);padding:6px 12px;min-height:36px}
@@ -240,7 +242,7 @@ nav.sub button[aria-pressed=true],.seggroup button.on{background:var(--tx);color
 .bloque{break-inside:avoid;padding-bottom:4px}
 .bloque h3{margin-top:12px}
 .tema.tl{display:flex;align-items:center;gap:12px;width:100%;height:auto;min-height:44px;padding:6px 10px;margin:0 0 4px;text-align:left;font:14px var(--f)}
-.tema.tl .cod{font:12px var(--mono);min-width:38px;opacity:.85}
+.tema.tl .cod{font:12px var(--mono);min-width:38px}
 .tema.tl .tit{flex:1}
 ul{list-style:none;padding:0;margin:0}
 li.mini{color:var(--mut);padding:6px 0;border-top:1px solid var(--line);font-size:14px}
@@ -271,6 +273,33 @@ li.it select{min-height:36px;padding:4px 8px;font-size:13px}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
 .confetti i{position:absolute;top:-20px;width:8px;height:14px;border-radius:1px;animation:fall 2.2s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+
+/* ───── Movimiento: corto, con propósito y solo transform/opacity ───── */
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+.ring{transition:--p .7s cubic-bezier(.2,.7,.2,1)}
+main{view-transition-name:vista}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-old(vista){animation:vt-out .12s ease-in both}
+::view-transition-new(vista){animation:vt-in .24s cubic-bezier(.2,.7,.2,1) both}
+::view-transition-group(*){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
+@keyframes vt-out{to{opacity:0}}
+@keyframes vt-in{from{opacity:0;transform:translateY(6px)}}
+label.task.just input{animation:check .34s cubic-bezier(.3,1.6,.5,1)}
+label.task.just{animation:flash .9s ease-out}
+@keyframes check{from{transform:scale(.55)}}
+@keyframes flash{from{background-color:var(--ac-soft)}}
+.regla.intro .rhoy{transform-origin:top;animation:grow .45s cubic-bezier(.2,.7,.2,1) both}
+.regla.intro .rmk{animation:rise .4s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(.15s + var(--i,0) * 45ms)}
+.regla.intro .rband{transform-origin:left;animation:grow-x .6s .1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes grow-x{from{transform:scaleX(0)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.rinfo>*{animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}}
+.rmk::before{transition:background-color .15s,transform .15s;transform-origin:bottom}
+.rmk:hover::before,.rmk.sel::before{transform:scaleY(1.2)}
+button:active,.tb:active,.tema:active,label.task:active input{transform:scale(.97)}
+.tema,.tb,.row button,.btn,.focus .go{transition:background-color .15s,border-color .15s,transform .1s}
 
 /* ───── Móvil ───── */
 @media (max-width:760px){
