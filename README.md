@@ -22,4 +22,19 @@ PWA para centralizar mi formación en ciberseguridad: **Grado (UNIR)**, **oposic
 - Fusión sin pérdidas entre dispositivos (uniones y máximos) y reintento automático ante conflictos de escritura.
 - Cada versión del service worker invalida la caché. El historial de git permite volver a cualquier versión.
 
+## Calidad de diseño y accesibilidad (CI)
+Cada push a `main` y cada PR pasan, en `.github/workflows/ci.yml`:
+- **Guardián OPSEC** y sintaxis JS.
+- **Detector anti-slop** ([unslop-anything](https://github.com/erkamyaman/unslop-anything), versión fijada): 0 hallazgos.
+- **QA de humo** (`tests/smoke.py`): vistas, temas, móvil, sync con conflicto 409 y TAI Campus.
+- **Estructura** (`tests/estructura.py`): ningún control (pestañas, tareas, cronómetros, formularios, Kanban, exportar/importar) desaparece tras un cambio de diseño.
+- **Accesibilidad** (`tests/a11y.py`, [axe-core](https://github.com/dequelabs/axe-core)): WCAG 2.2 AA en las 6 vistas, escritorio oscuro y móvil claro; falla ante violaciones graves o críticas.
+- **Lighthouse CI** (`lighthouserc.json`): accesibilidad ≥ 95, buenas prácticas ≥ 90, SEO ≥ 90 y CLS ≤ 0,1; los informes se guardan como artefacto (no se suben a ningún servicio).
+
+Ejecución local (con Chromium y `npm i --no-save axe-core@4`):
+```
+python tests/smoke.py && python tests/estructura.py && python tests/a11y.py && npx @lhci/cli@0.15 autorun
+```
+El repositorio activa el plugin oficial `frontend-design` de Claude Code (`.claude/settings.json`) para que cualquier pantalla nueva siga la misma dirección visual.
+
 > Proyecto personal de portfolio.

@@ -193,6 +193,11 @@ setInterval(() => {
   if (phase !== st.timer.phase) { if (st.timer.phase) { toast(focus ? 'Vuelve al foco: otro pomodoro' : 'Descanso de 5 min: levántate y bebe agua'); try { if (Notification.permission === 'granted') new Notification('Cyber Roadmap', { body: focus ? 'Vuelve al foco' : 'Toca descanso' }); } catch {} } st.timer.phase = phase; saveLocal(); }
 }, 1000);
 
+// ───────────── Movimiento con propósito (se desactiva con «reducir movimiento») ─────────────
+const calma = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vt = fn => (document.startViewTransition && !calma()) ? document.startViewTransition(fn) : fn();
+let recienHecho = null, pctPrevio = null, reglaVista = false;
+
 const FRASES = ['Hecho', 'Uno menos', 'Así se avanza', 'Sigue así', 'Bien jugado'];
 function toast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600); }
 
@@ -207,10 +212,10 @@ function racha() { let n = 0; const d = new Date(); if (!Object.keys(st.log[toda
 function taskRow(x, parentArea) {
   const done = 'checked' in x ? x.checked : x.perm ? !!st.tasks[x.k] : isDone(x.k);
   const cb = el('input', { type: 'checkbox', checked: done, 'aria-label': 'Hecho' });
-  cb.onchange = () => { if (x.perm) { st.tasks[x.k] = cb.checked; } setDone(x.k, cb.checked); if (cb.checked) toast(FRASES[Math.floor(Math.random() * FRASES.length)]); if (cb.checked && x.onDone) x.onDone(); if (!cb.checked && x.onUndo) x.onUndo(); save(); render(); };
+  cb.onchange = () => { if (x.perm) { st.tasks[x.k] = cb.checked; } setDone(x.k, cb.checked); if (cb.checked) toast(FRASES[Math.floor(Math.random() * FRASES.length)]); if (cb.checked && x.onDone) x.onDone(); if (!cb.checked && x.onUndo) x.onUndo(); recienHecho = cb.checked ? x.k : null; save(); render(); };
   const run = st.timer?.k === x.k;
   const tb = el('button', { className: 'tb' + (run ? ' on' : ''), title: run ? 'Parar' : 'Empezar', 'aria-label': (run ? 'Parar cronómetro: ' : 'Empezar cronómetro: ') + x.t }, icon(run ? 'stop' : 'play')); tb.onclick = () => toggleTimer(x.k, x.area || parentArea || 'Otros');
-  return el('label', { className: 'task' + (done ? ' ok' : '') + (x.urg ? ' urg' : '') }, cb,
+  return el('label', { className: 'task' + (done ? ' ok' : '') + (x.urg ? ' urg' : '') + (recienHecho === x.k ? ' just' : '') }, cb,
     el('span', { className: 'grow' }, el('span', { className: 'tt' }, (x.area || parentArea) ? el('span', { className: 'chip ' + (x.area || parentArea), textContent: x.area || parentArea }) : null, x.url ? link(x.url, x.t) : x.t), x.sub ? el('small', { textContent: x.sub }) : null), tb);
 }
 
@@ -225,7 +230,7 @@ function vHoy() {
   const ok = out.reduce((n, x) => n + (x.group ? x.items.filter(i => i.checked).length : ((x.perm ? st.tasks[x.k] : isDone(x.k)) ? 1 : 0)), 0);
   const pct = total ? Math.round(ok / total * 100) : 100;
   const h = new Date().getHours(), saludo = h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
-  const ring = el('div', { className: 'ring' }, el('b', { textContent: pct + '%' })); ring.style.setProperty('--p', pct);
+  const ring = el('div', { className: 'ring' }, el('b', { textContent: pct + '%' })); ring.style.setProperty('--p', pctPrevio ?? 0); requestAnimationFrame(() => requestAnimationFrame(() => ring.style.setProperty('--p', pct))); pctPrevio = pct;
   if (pct === 100 && total && st.cfg.confetti !== today()) { st.cfg.confetti = today(); saveLocal(); setTimeout(confetti, 300); }
   return [
     el('div', { className: 'hero' }, el('div', { className: 'hero-top' }, ring, el('div', {}, el('h2', { textContent: `${saludo}, Alberto` }),
@@ -289,21 +294,26 @@ function regla() {
   track.append(el('div', { className: 'rhoy', 'aria-hidden': 'true' }, el('span', { textContent: 'Hoy' })));
   const info = el('div', { className: 'rinfo', 'aria-live': 'polite' });
   const VN = Object.fromEntries(VISTAS.map(([v, l]) => [v, l]));
-  const show = (m, btn) => {
+  const show = (m, btn, g = [m]) => {
     track.querySelectorAll('.rmk.sel').forEach(x => x.classList.remove('sel')); btn?.classList.add('sel');
     const n = days(m.f), cuando = n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
     const rango = m.t === 'Exámenes UNIR' ? `${fmt(ex.desde)} al ${fmt(ex.hasta)}` : fmt(m.f);
     const go = el('button', { textContent: 'Abrir ' + VN[m.go] }); go.onclick = () => { location.hash = m.go; };
-    info.replaceChildren(el('b', { textContent: m.t }), el('span', { textContent: `${rango}, ${cuando}` }), go);
+    const otros = g.filter(x => x !== m).map(x => `${x.t} (${fmt(x.f)})`).join('; ');
+    info.replaceChildren(el('b', { textContent: m.t }), el('span', { textContent: `${rango}, ${cuando}` }), go, otros ? el('small', { className: 'nota', textContent: 'También: ' + otros }) : null);
   };
-  marks.sort((a, b) => a.f < b.f ? -1 : 1).forEach(m => {
-    const b = el('button', { className: 'rmk' + (m.major ? ' major' : ''), 'aria-label': `${m.t}, ${fmt(m.f)}, en ${days(m.f)} días`, title: `${m.t} (${fmt(m.f)})` });
+  // Marcas a menos del 8 % del ancho se agrupan en una sola, para que cada una sea tocable (≥ 24 px)
+  const grupos = [];
+  marks.sort((a, b) => a.f < b.f ? -1 : 1).forEach(m => { const g = grupos.at(-1); if (g && (days(m.f) - days(g[0].f)) / span < .08) g.push(m); else grupos.push([m]); });
+  grupos.forEach(g => {
+    const m = g.find(x => x.major) || g[0], txt = g.map(x => `${x.t} (${fmt(x.f)})`).join('; ');
+    const b = el('button', { className: 'rmk' + (m.major ? ' major' : ''), 'aria-label': g.length > 1 ? `${g.length} fechas: ${txt}` : `${m.t}, ${fmt(m.f)}, en ${days(m.f)} días`, title: txt });
     if (m.major) b.append(el('span', { className: 'lbl' + (days(m.f) / span > .7 ? ' der' : ''), textContent: m.t.replace(' UNIR', '') }));
-    b.style.left = pos(m.f); b.onclick = () => show(m, b); track.append(b);
+    b.style.left = pos(g[0].f); b.style.setProperty('--i', track.querySelectorAll('.rmk').length); b.onclick = () => show(m, b, g); track.append(b);
   });
   const prox = marks.find(m => m.major) || marks[0];
   if (prox) show(prox, null); else info.append(el('span', { className: 'nota', textContent: 'Sin exámenes ni hitos con fecha. Se añaden desde el calendario o el perfil privado.' }));
-  return el('div', { className: 'regla', role: 'group', 'aria-label': 'Regla de campaña: próximos exámenes e hitos' }, track, info);
+  const r = el('div', { className: 'regla' + (reglaVista ? '' : ' intro'), role: 'group', 'aria-label': 'Regla de campaña: próximos exámenes e hitos' }, track, info); reglaVista = true; return r;
 }
 function hanseiBox() {
   const d = today(), h = st.hansei[d] || {};
@@ -372,7 +382,7 @@ function vUnir() {
       let rep = 0, defs = 0;
       for (let k = 1; k <= n; k++) { const r = (st.unir[a.id]?.[k] || []).length; if (r) rep++; const mt = UNIR.material?.[a.id]?.[k] || {}; if (mt.definitivo) defs++;
         const desc = `${mt.titulo || 'Tema ' + k}. ${mt.definitivo ? 'Apuntes definitivos listos' : 'Sin apuntes definitivos aún'}${mt.interactivo ? '. Material interactivo' : ''}. Repasos: ${(st.unir[a.id]?.[k] || []).join(', ') || 'ninguno'}`;
-        const b = el('button', { className: 'tema r' + Math.min(3, r) + (mt.definitivo ? ' def' : '') + (mt.interactivo ? ' int' : ''), textContent: `T${k}${r ? ' ×' + r : ''}`, title: desc, 'aria-label': desc });
+        const b = el('button', { className: 'tema r' + Math.min(3, r) + (mt.definitivo ? ' def' : '') + (mt.interactivo ? ' int' : ''), textContent: `T${k}${r ? ' ×' + r : ''}`, title: desc, 'aria-label': `T${k}${r ? ' ×' + r : ''}: ${desc}` });
         b.onclick = () => { st.unir[a.id] ||= {}; (st.unir[a.id][k] ||= []).push(today()); save(); render(); toast(`Repaso anotado: ${mt.titulo || a.t + ', tema ' + k}`); }; temas.append(b); }
       const pr = Math.round(rep / n * 100);
       return el('div', { className: 'group subj' }, el('div', { className: 'gt', textContent: a.t }),
@@ -395,7 +405,7 @@ function vTai() {
   const temas = el('div', { className: 'bloques' }), bloques = {};
   for (let k = 1; k <= TAI.temas; k++) { const fromCampus = studied.has(k) && !st.tai.temas[k], x = TAI_TEMAS[k - 1];
     const estadoTxt = st.tai.temas[k] ? 'estudiado el ' + st.tai.temas[k] : fromCampus ? 'estudiado en TAI Campus' : 'sin estudiar';
-    const b = el('button', { className: 'tema tl ' + (studied.has(k) ? (fromCampus ? 'r3' : 'r2') : 'r0'), title: `${taiTit(k)}: ${estadoTxt}`, 'aria-label': `${taiTit(k)}: ${estadoTxt}`, 'aria-pressed': String(studied.has(k)) },
+    const b = el('button', { className: 'tema tl ' + (studied.has(k) ? (fromCampus ? 'r3' : 'r2') : 'r0'), title: `${taiTit(k)}: ${estadoTxt}`, 'aria-pressed': String(studied.has(k)) },
       el('span', { className: 'cod', textContent: x ? x.b + '.' + x.t : String(k) }), el('span', { className: 'tit', textContent: x ? x.tit : 'Tema ' + k }));
     b.onclick = () => { if (st.tai.temas[k]) delete st.tai.temas[k]; else st.tai.temas[k] = today(); save(); render(); };
     const bk = x ? x.b : '—'; if (!bloques[bk]) { bloques[bk] = el('div', { className: 'bloque' }, el('h3', { textContent: 'Bloque ' + bk })); temas.append(bloques[bk]); } bloques[bk].append(b); }
@@ -421,12 +431,12 @@ function vRuta() {
   const rows = ITEMS.filter(i => fase === '*' || String(i.fase) === fase).map(i => {
     const e = estado(i);
     const sel = el('select', { 'aria-label': 'Estado: ' + i.t }, Object.entries(ESTADOS).map(([v, l]) => el('option', { value: v, textContent: l, selected: v === e })));
-    sel.onchange = () => { st.items[i.id] = { estado: sel.value, fecha: today() }; save(); render(); };
+    sel.onchange = () => { st.items[i.id] = { estado: sel.value, fecha: today() }; save(); vt(render); };
     const li = el('li', { className: 'it ' + e }, sel, el('div', {}, el('div', { className: 't' }, link(i.url, i.t)),
       el('div', { className: 'meta' }, el('span', { className: 'tag', textContent: i.area }), el('span', { className: 'tag ' + i.coste, textContent: i.coste }), i.badge !== 'no' ? el('span', { className: 'tag badge', textContent: 'badge ' + i.badge }) : null),
       i.nota ? el('div', { className: 'nota', textContent: i.nota }) : null,
       i.aporte && i.aporte !== '—' ? el('div', { className: 'aporte', textContent: i.aporte }) : null));
-    li.dataset.e = e === 'parked' ? 'todo' : e; li.dataset.area = i.area; return li;
+    li.dataset.e = e === 'parked' ? 'todo' : e; li.dataset.area = i.area; li.style.viewTransitionName = 'it-' + i.id.replace(/[^\w-]/g, '_'); return li;
   });
   return [
     el('section', { className: 'kpis' }, card(Math.round(done / act.length * 100) + ' %', `Ruta activa (${done}/${act.length})`), card(doing, `En curso (límite ${WIP_LIMIT})`), card(ITEMS.filter(i => estado(i) === 'done' && i.badge !== 'no').length, 'Credenciales con badge')),
@@ -500,9 +510,10 @@ document.getElementById('theme').onclick = () => { const t = THEMES[(THEMES.inde
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); applyTheme();
 
 function render() {
-  document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l, sh]) => { const b = el('button', { className: 'tab', title: l, 'aria-label': l, 'aria-pressed': String(v === vista) }, icon(v), el('span', { className: 'lb', textContent: l }), el('span', { className: 'sh', textContent: sh, 'aria-hidden': 'true' })); b.onclick = () => { vista = v; location.hash = v; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; return b; }));
+  document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l, sh]) => { const b = el('button', { className: 'tab', title: l, 'aria-pressed': String(v === vista) }, icon(v), el('span', { className: 'lb', textContent: l }), el('span', { className: 'sh', textContent: sh })); b.onclick = () => { if (v === vista) return; vt(() => { vista = v; history.pushState(null, '', '#' + v); render(); }); window.scrollTo({ top: 0, behavior: calma() ? 'auto' : 'smooth' }); }; return b; }));
   const f = { hoy: vHoy, semana: vSemana, unir: vUnir, tai: vTai, ruta: vRuta, cv: vCv }[vista] || vHoy;
   document.getElementById('view').replaceChildren(...f().filter(Boolean));
+  recienHecho = null;
   setSync(syncState);
 }
 
