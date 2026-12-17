@@ -46,6 +46,8 @@ function merge(a, b) {
 function applyPerfil(p) {
   if (!p) return;
   if (p.unir?.material && typeof p.unir.material === 'object') UNIR.material = p.unir.material;
+  if (p.unir?.grabaciones && typeof p.unir.grabaciones === 'object') UNIR.grabaciones = p.unir.grabaciones;
+  if (typeof p.unir?.grabacionesAt === 'string') UNIR.grabacionesAt = p.unir.grabacionesAt;
   const clean = s => String(s).replace(/^["“”'«]+|["“”'»]+$/g, '').trim();
   for (const k of ['entregas', 'eventos']) for (const e of (p.unir?.[k] || [])) e.t = clean(e.t);
   if (p.unir) for (const k of ['entregas', 'clases', 'hitos', 'clasesFechadas', 'tests', 'eventos']) if (Array.isArray(p.unir[k])) { UNIR[k] ||= []; UNIR[k].splice(0, UNIR[k].length, ...p.unir[k]); }
@@ -364,11 +366,46 @@ function heat() {
   return el('div', {}, row, el('p', { className: 'nota', textContent: `${activos} de 14 días con actividad: ${tt} tareas y ${tm} min cronometrados.` }));
 }
 
+function fmtHoras(mins) {
+  const m = Math.max(0, Math.round(mins || 0));
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`;
+}
+function grabStats() {
+  const byAsig = {};
+  let total = 0, vistas = 0, pendientes = 0, enCurso = 0, minsPend = 0;
+  for (const a of UNIR.asignaturas) {
+    const g = UNIR.grabaciones?.[a.id];
+    const raw = Array.isArray(g?.items) ? g.items : [];
+    const items = raw.map(x => {
+      const vista = !!x.vista || !!st.tasks['grab:' + x.id];
+      const quedan = !vista && Number.isFinite(x.quedan) && x.quedan > 0 ? x.quedan : 0;
+      return { ...x, vista, quedan };
+    });
+    const t = items.length, v = items.filter(x => x.vista).length, p = t - v;
+    const ec = items.filter(x => x.quedan > 0).length;
+    const mp = items.reduce((s, x) => s + (x.vista ? 0 : (x.quedan || x.dur || 60)), 0);
+    byAsig[a.id] = { url: g?.url || null, items, total: t, vistas: v, pendientes: p, enCurso: ec, minsPend: mp };
+    total += t; vistas += v; pendientes += p; enCurso += ec; minsPend += mp;
+  }
+  return { byAsig, total, vistas, pendientes, enCurso, minsPend };
+}
+
 function vUnir() {
   const t = today();
   const prox = UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f >= t);
+  const gs = grabStats();
+  const syncFecha = UNIR.grabacionesAt ? UNIR.grabacionesAt.slice(0, 16).replace('T', ' ') : null;
   return [
     el('div', { className: 'mode normal', textContent: `Exámenes: del ${UNIR.examenes.desde} al ${UNIR.examenes.hasta} (eliges el día y la sede en el campus). Extraordinaria: semana del ${UNIR.examenes.extra}.` }),
+    el('h2', { textContent: 'Clases grabadas (Campus UNIR)' }),
+    gs.total ? el('section', { className: 'kpis' },
+      card(gs.pendientes, 'Clases por ver'),
+      card(`${gs.vistas}/${gs.total}`, 'Clases vistas', el('div', { className: 'bar' }, el('i', { style: `width:${Math.round(gs.vistas / gs.total * 100)}%` }))),
+      card(gs.enCurso, 'Empezadas (seguir viendo)'),
+      card(fmtHoras(gs.minsPend), 'Tiempo pendiente'))
+      : el('p', { className: 'empty', textContent: 'Sin datos de clases grabadas todavía. Se cargan desde el perfil privado al sincronizar.' }),
+    gs.total ? el('p', { className: 'nota', textContent: (syncFecha ? `Última lectura del Campus Online: ${syncFecha}. ` : '') + 'Despliega cada asignatura abajo para ver qué clases te faltan y marcarlas al terminarlas.' }) : null,
     el('h2', { textContent: 'Entregas pendientes' }),
     prox.length ? null : el('p', { className: 'empty', textContent: 'No hay entregas pendientes. Llegan desde el perfil privado al sincronizar.' }),
     ...prox.map(e => taskRow({ k: 'ent:' + e.i, perm: true, area: 'UNIR', urg: days(e.f) <= 3, t: e.t, sub: `${asigName(e.asig)} · ${e.f} (${days(e.f)} días)` })),
@@ -385,9 +422,32 @@ function vUnir() {
         const b = el('button', { className: 'tema r' + Math.min(3, r) + (mt.definitivo ? ' def' : '') + (mt.interactivo ? ' int' : ''), textContent: `T${k}${r ? ' ×' + r : ''}`, title: desc, 'aria-label': `T${k}${r ? ' ×' + r : ''}: ${desc}` });
         b.onclick = () => { st.unir[a.id] ||= {}; (st.unir[a.id][k] ||= []).push(today()); save(); render(); toast(`Repaso anotado: ${mt.titulo || a.t + ', tema ' + k}`); }; temas.append(b); }
       const pr = Math.round(rep / n * 100);
+      const ga = gs.byAsig[a.id];
+      let clasesBox = null;
+      if (ga?.total) {
+        const pend = ga.items.filter(x => !x.vista), seen = ga.items.filter(x => x.vista);
+        const campusLnk = ga.url ? link(ga.url, 'Abrir Clases en Campus UNIR') : null;
+        if (campusLnk instanceof Element) campusLnk.append(icon('ext'));
+        const sumTxt = ga.pendientes
+          ? `${ga.pendientes} ${ga.pendientes === 1 ? 'clase pendiente' : 'clases pendientes'} (${fmtHoras(ga.minsPend)})`
+          : 'Todas las clases vistas';
+        clasesBox = el('details', { className: 'clases-det' },
+          el('summary', {},
+            el('span', { className: ga.pendientes ? 'cl-pend' : 'cl-ok', textContent: sumTxt }),
+            el('span', { textContent: `${ga.vistas}/${ga.total} vistas${ga.enCurso ? ` · ${ga.enCurso} empezadas` : ''}` })),
+          campusLnk ? el('p', { className: 'cl-link' }, campusLnk) : null,
+          ...pend.map(x => taskRow({
+            k: 'grab:' + x.id, perm: true, area: 'UNIR',
+            t: x.t,
+            sub: `${x.f}${x.h ? ' · ' + x.h : ''}${x.dur ? ' · ' + x.dur + ' min' : ''}${x.quedan ? ' · quedan ' + x.quedan + ' min' : ''}`
+          })),
+          seen.length ? el('div', { className: 'cl-vistas' },
+            el('small', { className: 'nota', textContent: `Ya vistas (${seen.length}):` }),
+            el('ul', {}, ...seen.map(x => el('li', { className: 'mini' }, el('span', { className: 'mono', textContent: x.f + '  ' }), x.t)))) : null);
+      }
       return el('div', { className: 'group subj' }, el('div', { className: 'gt', textContent: a.t }),
         el('div', { className: 'subjbar' }, el('div', { className: 'bar grow' }, el('i', { style: `width:${pr}%` })), el('small', { textContent: `${rep}/${n} temas repasados · ${defs}/${n} con apuntes definitivos` })),
-        el('div', { className: 'row' }, el('small', { textContent: 'Examen:' }), inp, exam ? el('small', { textContent: `(${days(exam)} días)` }) : null, el('small', { textContent: 'Temas:' }), nt), temas);
+        el('div', { className: 'row' }, el('small', { textContent: 'Examen:' }), inp, exam ? el('small', { textContent: `(${days(exam)} días)` }) : null, el('small', { textContent: 'Temas:' }), nt), temas, clasesBox);
     }),
     el('h2', { textContent: 'Hitos' }),
     UNIR.hitos.length ? null : el('p', { className: 'empty', textContent: 'Sin hitos registrados. Se añaden en el perfil privado.' }),

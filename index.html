@@ -228,6 +228,13 @@ nav.sub button[aria-pressed=true],.seggroup button.on{background:var(--tx);color
 .subjbar small{color:var(--mut);font-size:13px;white-space:nowrap}
 .subj>.row{grid-column:2;grid-row:1/3;margin:0;justify-content:flex-end}
 .subj .temas{grid-column:1/-1}
+.subj .clases-det{grid-column:1/-1;margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+.clases-det summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;cursor:pointer;font-size:13px;color:var(--mut);min-height:36px;padding:4px 0}
+.clases-det summary:hover{color:var(--tx)}
+.clases-det .cl-pend{color:var(--ac-tx);font-weight:600}
+.clases-det .cl-ok{color:var(--ok);font-weight:600}
+.clases-det .cl-link{font-size:13px;margin:6px 0 4px}
+.clases-det .cl-vistas{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}
 .temas{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .tema{position:relative;min-width:44px;height:44px;padding:0 8px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--s1);color:var(--mut);font:13px var(--mono);transition:background-color .15s,border-color .15s}
 .tema:hover{border-color:var(--mut)}
