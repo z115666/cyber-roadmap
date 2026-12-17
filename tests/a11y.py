@@ -14,7 +14,9 @@ hoy = dt.date.today()
 f = lambda n: (hoy + dt.timedelta(days=n)).isoformat()
 remoto = {"perfil": {"unir": {"entregas": [{"f": f(2), "h": "23:59", "asig": "apt", "t": "Entrega de prueba"}],
           "clasesFechadas": [{"f": f(0), "h": "17:00–18:00", "asig": "arq"}], "tests": [{"f": f(3), "h": "23:59", "asig": "apt", "tema": 2}],
-          "eventos": [], "hitos": [{"f": f(40), "t": "Hito de prueba"}], "temas": {}},
+          "eventos": [], "hitos": [{"f": f(40), "t": "Hito de prueba"}], "temas": {},
+          "grabacionesAt": "2026-12-17T15:38:00+01:00",
+          "grabaciones": {"apt": {"url": "https://campusonline.unir.net/", "items": [{"id": "apt-1", "f": f(-3), "h": "19:00", "t": "Clase de prueba", "dur": 60, "vista": False, "quedan": 40}]}}},
           "notas": {}, "tareas": [], "avisos": [{"id": "T", "f": f(0), "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
           "estado": None}
 
