@@ -8,7 +8,7 @@ permissions:
 jobs:
   qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Guardián OPSEC (sin datos personales ni secretos)
@@ -17,9 +17,28 @@ jobs:
         with: { node-version: "22" }
       - name: Sintaxis JS
         run: for f in *.js; do node --check "$f"; done
+      - name: Detector anti-slop (unslop-anything fijado a una versión, 0 hallazgos)
+        run: |
+          git init -q /tmp/unslop && git -C /tmp/unslop fetch -q --depth 1 https://github.com/erkamyaman/unslop-anything.git 645fc9898720588c8d4a0d2c4ef3035bbaea280a && git -C /tmp/unslop checkout -q FETCH_HEAD
+          node /tmp/unslop/skills/unslop-anything/scripts/detect.js . --platform web
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Instalar Playwright
-        run: pip install playwright==1.* && python -m playwright install --with-deps chromium
+      - name: Instalar Playwright y axe-core
+        run: |
+          pip install playwright==1.* && python -m playwright install --with-deps chromium
+          npm i --no-save axe-core@4
       - name: QA de humo (vistas, temas, móvil, sync con conflicto, TAI Campus)
         run: python tests/smoke.py
+      - name: Estructura (ningún control perdido tras un cambio de diseño)
+        run: python tests/estructura.py
+      - name: Accesibilidad con axe (WCAG 2.2 AA, falla si hay violaciones graves)
+        run: python tests/a11y.py
+      - name: Lighthouse CI (accesibilidad, buenas prácticas, CLS)
+        run: npx --yes @lhci/cli@0.15 autorun
+      - name: Guardar informes de Lighthouse
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: .lighthouseci/informes
+          if-no-files-found: ignore

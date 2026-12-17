@@ -17,7 +17,7 @@ const save = () => { saveLocal(); schedulePush(); };
 
 // ───────────── Sincronización con el repo privado ─────────────
 let perfil = null, sha = null, syncState = getToken() ? 'pendiente' : 'off', syncAt = null, pushT = null;
-const syncLabel = () => ({ off: '○ Solo este dispositivo', pendiente: '◌ Sincronizando…', ok: '● Sincronizado ' + (syncAt || ''), error: '⚠ Error de sincronización' }[syncState]);
+const syncLabel = () => ({ off: 'Solo este dispositivo', pendiente: 'Sincronizando…', ok: 'Sincronizado ' + (syncAt || ''), error: 'Error de sincronización' }[syncState]);
 function setSync(s) { syncState = s; if (s === 'ok') syncAt = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); const n = document.getElementById('sync'); if (n) { n.textContent = syncLabel(); n.className = 'sync ' + s; } }
 function schedulePush() { if (!getToken() || !perfil) return; clearTimeout(pushT); setSync('pendiente'); pushT = setTimeout(doPush, 2500); }
 async function doPush(retry = true) {
@@ -77,6 +77,36 @@ const days = f => Math.round((new Date(f + 'T00:00') - new Date(today() + 'T00:0
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.includes('-') ? n.setAttribute(k, v) : (n[k] = v); kids.flat().forEach(k => k != null && k !== false && n.append(k)); return n; };
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
 const link = (u, txt) => { const s = safeUrl(u); return s ? el('a', { href: s, target: '_blank', rel: 'noopener noreferrer', textContent: txt }) : txt; };
+// Iconos de trazo (estilo Lucide, ISC) dibujados con createElementNS: sin innerHTML ni recursos externos
+const ICONS = {
+  hoy: ['c12,12,4', 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'],
+  semana: ['r3,4,18,18,2', 'M16 2v4M8 2v4M3 10h18'],
+  unir: ['M22 10 12 5 2 10l10 5 10-5z', 'M6 12v5c3 3 9 3 12 0v-5'],
+  tai: ['M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7', 'M12 2l8 5H4z'],
+  ruta: ['c6,19,3', 'M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15', 'c18,5,3'],
+  cv: ['r2,7,20,14,2', 'M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'],
+  play: ['fM7 4.5v15l12.5-7.5z'], stop: ['fM6 6h12v12H6z'],
+  light: ['c12,12,4', 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'],
+  dark: ['M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'],
+  auto: ['c12,12,9', 'fM12 3a9 9 0 0 1 0 18z'],
+  bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
+  check: ['M20 6 9 17l-5-5'],
+  ext: ['M15 3h6v6M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+  search: ['c11,11,7', 'M21 21l-4.3-4.3'],
+  compass: ['c12,12,10', 'M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z'],
+};
+const SVGNS = 'http://www.w3.org/2000/svg';
+function icon(name) {
+  const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true');
+  for (const d of ICONS[name] || []) {
+    let n;
+    if (d[0] === 'c') { const [cx, cy, r] = d.slice(1).split(','); n = document.createElementNS(SVGNS, 'circle'); n.setAttribute('cx', cx); n.setAttribute('cy', cy); n.setAttribute('r', r); }
+    else if (d[0] === 'r') { const [x, y, w, h, rx] = d.slice(1).split(','); n = document.createElementNS(SVGNS, 'rect'); Object.entries({ x, y, width: w, height: h, rx }).forEach(([k, v]) => n.setAttribute(k, v)); }
+    else { n = document.createElementNS(SVGNS, 'path'); n.setAttribute('d', d[0] === 'f' ? d.slice(1) : d); if (d[0] === 'f') n.setAttribute('class', 'fill'); }
+    s.append(n);
+  }
+  return s;
+}
 const asigName = id => UNIR.asignaturas.find(a => a.id === id)?.t || ({ general: 'TFG / Campus' }[id] || id);
 const estado = it => st.items[it.id]?.estado || it.estado;
 const isDone = k => !!st.log[today()]?.[k];
@@ -156,18 +186,24 @@ setInterval(() => {
   if (!st.timer) { document.title = 'Cyber Roadmap'; n.className = 'clock'; return (n.textContent = ''); }
   const s = Math.floor((Date.now() - st.timer.start) / 1000);
   const P = 25 * 60, B = 5 * 60, cyc = s % (P + B), focus = cyc < P, left = focus ? P - cyc : P + B - cyc, n2 = Math.floor(s / (P + B)) + 1;
-  n.textContent = `${focus ? '🍅 Foco' : '☕ Descanso'} ${n2} · ${st.timer.area} · quedan ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')} · total ${Math.floor(s / 60)} min`;
+  n.textContent = `${focus ? 'Foco' : 'Descanso'} ${n2}: ${st.timer.area}, quedan ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')} (total ${Math.floor(s / 60)} min)`;
   n.className = 'clock ' + (focus ? 'focus' : 'break');
-  document.title = st.timer ? `${focus ? '🍅' : '☕'} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · Cyber Roadmap` : 'Cyber Roadmap';
+  document.title = st.timer ? `${focus ? 'Foco' : 'Descanso'} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} - Cyber Roadmap` : 'Cyber Roadmap';
   const phase = focus ? 'f' + n2 : 'b' + n2;
-  if (phase !== st.timer.phase) { if (st.timer.phase) { toast(focus ? '🍅 ¡A por otro pomodoro!' : '☕ Descanso de 5 min: levántate y bebe agua'); try { if (Notification.permission === 'granted') new Notification('Cyber Roadmap', { body: focus ? 'Vuelve al foco 🍅' : 'Toca descanso ☕' }); } catch {} } st.timer.phase = phase; saveLocal(); }
+  if (phase !== st.timer.phase) { if (st.timer.phase) { toast(focus ? 'Vuelve al foco: otro pomodoro' : 'Descanso de 5 min: levántate y bebe agua'); try { if (Notification.permission === 'granted') new Notification('Cyber Roadmap', { body: focus ? 'Vuelve al foco' : 'Toca descanso' }); } catch {} } st.timer.phase = phase; saveLocal(); }
 }, 1000);
 
-const FRASES = ['¡Hecho! 💪', 'Uno menos 🔥', 'Así se avanza ✨', 'Sigue así 🚀', 'Bien jugado 🎯'];
+// ───────────── Movimiento con propósito (se desactiva con «reducir movimiento») ─────────────
+const calma = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vt = fn => (document.startViewTransition && !calma()) ? document.startViewTransition(fn) : fn();
+let recienHecho = null, pctPrevio = null, reglaVista = false;
+
+const FRASES = ['Hecho', 'Uno menos', 'Así se avanza', 'Sigue así', 'Bien jugado'];
 function toast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 // ───────────── Vistas ─────────────
-const VISTAS = [['hoy', 'Hoy', '☀️'], ['semana', 'Semana', '🗓️'], ['unir', 'UNIR', '🎓'], ['tai', 'TAI', '🏛️'], ['ruta', 'Certificaciones', '🏅'], ['cv', 'CV y portfolio', '💼']];
+// [id, etiqueta, etiqueta corta en la barra inferior del móvil]
+const VISTAS = [['hoy', 'Hoy', 'Hoy'], ['semana', 'Semana', 'Semana'], ['unir', 'UNIR', 'UNIR'], ['tai', 'TAI', 'TAI'], ['ruta', 'Certificaciones', 'Certif.'], ['cv', 'CV y portfolio', 'CV']];
 let vista = location.hash.slice(1) || 'hoy';
 const card = (v, l, extra) => el('div', { className: 'kpi' }, el('b', { textContent: v }), el('span', { textContent: l }), extra);
 
@@ -176,10 +212,10 @@ function racha() { let n = 0; const d = new Date(); if (!Object.keys(st.log[toda
 function taskRow(x, parentArea) {
   const done = 'checked' in x ? x.checked : x.perm ? !!st.tasks[x.k] : isDone(x.k);
   const cb = el('input', { type: 'checkbox', checked: done, 'aria-label': 'Hecho' });
-  cb.onchange = () => { if (x.perm) { st.tasks[x.k] = cb.checked; } setDone(x.k, cb.checked); if (cb.checked) toast(FRASES[Math.floor(Math.random() * FRASES.length)]); if (cb.checked && x.onDone) x.onDone(); if (!cb.checked && x.onUndo) x.onUndo(); save(); render(); };
+  cb.onchange = () => { if (x.perm) { st.tasks[x.k] = cb.checked; } setDone(x.k, cb.checked); if (cb.checked) toast(FRASES[Math.floor(Math.random() * FRASES.length)]); if (cb.checked && x.onDone) x.onDone(); if (!cb.checked && x.onUndo) x.onUndo(); recienHecho = cb.checked ? x.k : null; save(); render(); };
   const run = st.timer?.k === x.k;
-  const tb = el('button', { className: 'tb' + (run ? ' on' : ''), textContent: run ? '■' : '▶', title: run ? 'Parar' : 'Empezar' }); tb.onclick = () => toggleTimer(x.k, x.area || parentArea || 'Otros');
-  return el('label', { className: 'task' + (done ? ' ok' : '') + (x.urg ? ' urg' : '') }, cb,
+  const tb = el('button', { className: 'tb' + (run ? ' on' : ''), title: run ? 'Parar' : 'Empezar', 'aria-label': (run ? 'Parar cronómetro: ' : 'Empezar cronómetro: ') + x.t }, icon(run ? 'stop' : 'play')); tb.onclick = () => toggleTimer(x.k, x.area || parentArea || 'Otros');
+  return el('label', { className: 'task' + (done ? ' ok' : '') + (x.urg ? ' urg' : '') + (recienHecho === x.k ? ' just' : '') }, cb,
     el('span', { className: 'grow' }, el('span', { className: 'tt' }, (x.area || parentArea) ? el('span', { className: 'chip ' + (x.area || parentArea), textContent: x.area || parentArea }) : null, x.url ? link(x.url, x.t) : x.t), x.sub ? el('small', { textContent: x.sub }) : null), tb);
 }
 
@@ -189,29 +225,29 @@ function vHoy() {
   const mins = Object.values(st.mins[today()] || {}).reduce((a, b) => a + b, 0);
   const dEx = days(UNIR.examenes.desde), te = taiExamen();
   const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  const banner = { normal: 'Modo normal: UNIR + TAI + 1 certificación', examenes: 'MODO EXÁMENES UNIR: las certificaciones quedan en pausa y del TAI solo haces el test', tai: 'MODO TAI: falta menos de un mes para el examen' }[m];
+  const banner = { normal: 'Modo normal: UNIR + TAI + 1 certificación', examenes: 'Modo exámenes UNIR: las certificaciones quedan en pausa y del TAI solo haces el test', tai: 'Modo TAI: falta menos de un mes para el examen' }[m];
   const total = out.reduce((n, x) => n + (x.group ? x.items.length : 1), 0);
   const ok = out.reduce((n, x) => n + (x.group ? x.items.filter(i => i.checked).length : ((x.perm ? st.tasks[x.k] : isDone(x.k)) ? 1 : 0)), 0);
   const pct = total ? Math.round(ok / total * 100) : 100;
   const h = new Date().getHours(), saludo = h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
-  const ring = el('div', { className: 'ring' }, el('b', { textContent: pct + '%' })); ring.style.setProperty('--p', pct);
+  const ring = el('div', { className: 'ring' }, el('b', { textContent: pct + '%' })); ring.style.setProperty('--p', pctPrevio ?? 0); requestAnimationFrame(() => requestAnimationFrame(() => ring.style.setProperty('--p', pct))); pctPrevio = pct;
   if (pct === 100 && total && st.cfg.confetti !== today()) { st.cfg.confetti = today(); saveLocal(); setTimeout(confetti, 300); }
   return [
-    el('div', { className: 'hero' }, ring, el('div', {}, el('h2', { textContent: `${saludo}, Alberto` }),
-      el('p', { textContent: fecha.charAt(0).toUpperCase() + fecha.slice(1) + ` · ${ok} de ${total} tareas del plan de hoy` }),
-      el('p', { textContent: pct === 100 ? 'Plan del día completado 🎉' : pct >= 50 ? 'Vas por buen camino, no pares.' : 'Empieza por lo que está en rojo.' }))),
+    el('div', { className: 'hero' }, el('div', { className: 'hero-top' }, ring, el('div', {}, el('h2', { textContent: `${saludo}, Alberto` }),
+      el('p', { textContent: fecha.charAt(0).toUpperCase() + fecha.slice(1) + `: ${ok} de ${total} tareas del plan de hoy` }),
+      el('p', { textContent: pct === 100 ? 'Plan del día completado.' : pct >= 50 ? 'Vas por buen camino, no pares.' : 'Empieza por lo que está en rojo.' }))), regla()),
     el('div', { className: 'mode ' + m, textContent: banner }),
     focusCard(out),
     ...(perfil?.avisos || []).filter(v => !v.visto && !st.tasks['aviso:' + v.id]).map(v => {
-      const ok = el('button', { className: 'tb', textContent: '✓', title: 'Marcar como visto' }); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
-      return el('div', { className: 'aviso' }, el('span', { textContent: '🔔' }), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
+      const ok = el('button', { className: 'tb', title: 'Marcar como visto', 'aria-label': 'Marcar como visto' }, icon('check')); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
+      return el('div', { className: 'aviso' }, icon('bell'), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
     }),
     el('section', { className: 'kpis' },
       card(dEx > 0 ? dEx + ' d' : 'Ya', 'Exámenes UNIR (15–28 feb)'),
       card(te ? days(te) + ' d' : '¿?', te ? 'Examen TAI' : 'TAI: fecha sin publicar'),
       card(hechas, 'Hechas hoy'),
       card(mins + ' min', 'Cronometrado hoy'),
-      card(racha() + ' 🔥', 'Días seguidos')),
+      card(racha() + ' d', 'Días seguidos')),
     el('div', { id: 'clock', className: 'clock' }),
     ...out.map(x => x.group
       ? el('div', { className: 'group' }, el('div', { className: 'gt', textContent: x.t }), el('small', { textContent: x.sub }), ...x.items.map(i => taskRow(i, x.area)))
@@ -225,17 +261,64 @@ function focusCard(out) {
   const flat = out.flatMap(x => x.group ? x.items.map(i => ({ ...i, area: x.area })) : [x]);
   const done = x => 'checked' in x ? x.checked : x.perm ? !!st.tasks[x.k] : isDone(x.k);
   const nx = flat.find(x => x.urg && !done(x)) || flat.find(x => !done(x));
-  if (!nx) return el('div', { className: 'focus doneall' }, el('b', { textContent: '🎉 Todo el plan de hoy está hecho' }), el('small', { textContent: 'Escribe tu Hansei y descansa: mañana más.' }));
+  if (!nx) return el('div', { className: 'focus doneall' }, el('b', { textContent: 'Todo el plan de hoy está hecho' }), el('small', { textContent: 'Escribe tu Hansei y descansa: mañana más.' }));
   const run = st.timer?.k === nx.k;
-  const go = el('button', { className: 'go', textContent: run ? '■ Parar' : '▶ Empezar 25 min' }); go.onclick = () => toggleTimer(nx.k, nx.area || 'Otros');
-  return el('div', { className: 'focus' + (nx.urg ? ' urg' : '') }, el('small', { textContent: 'SIGUIENTE ACCIÓN' }), el('b', { textContent: nx.t }), nx.sub ? el('small', { textContent: nx.sub }) : null, go);
+  const go = el('button', { className: 'go' }, icon(run ? 'stop' : 'play'), run ? 'Parar' : 'Empezar 25 min'); go.onclick = () => toggleTimer(nx.k, nx.area || 'Otros');
+  return el('div', { className: 'focus' + (nx.urg ? ' urg' : '') }, el('span', { className: 'lab', textContent: 'Siguiente acción' }), el('b', { textContent: nx.t }), nx.sub ? el('small', { textContent: nx.sub }) : null, go);
 }
-function confetti() { const c = el('div', { className: 'confetti', 'aria-hidden': 'true' }); for (let i = 0; i < 40; i++) { const s = el('i', { textContent: ['🎉', '✨', '🔥', '⭐'][i % 4] }); s.style.left = Math.random() * 100 + '%'; s.style.animationDelay = Math.random() * .6 + 's'; c.append(s); } document.body.append(c); setTimeout(() => c.remove(), 2600); }
+function confetti() { const c = el('div', { className: 'confetti', 'aria-hidden': 'true' }); for (let i = 0; i < 40; i++) { const s = el('i'); s.style.background = ['var(--ac)', 'var(--c-UNIR)', 'var(--c-TAI)', 'var(--c-Ruta)', 'var(--c-Ingles)'][i % 5]; s.style.left = Math.random() * 100 + '%'; s.style.animationDelay = Math.random() * .6 + 's'; c.append(s); } document.body.append(c); setTimeout(() => c.remove(), 2600); }
 
+// Regla de campaña: de hoy a los próximos exámenes e hitos. Tocar una marca la describe y lleva a su vista.
+function regla() {
+  const t0 = today(), marks = [];
+  const add = (f, t, go, major = false) => { if (f && f >= t0) marks.push({ f, t, go, major }); };
+  const ex = UNIR.examenes;
+  add(ex.desde >= t0 ? ex.desde : ex.hasta >= t0 ? t0 : null, 'Exámenes UNIR', 'unir', true);
+  add(ex.extra, 'Extraordinaria UNIR', 'unir', true);
+  add(taiExamen(), 'Examen TAI', 'tai', true);
+  UNIR.hitos.forEach(h => add(h.f, h.t, 'unir'));
+  UNIR.entregas.forEach((e, i) => { if (!st.tasks['ent:' + i]) add(e.f, 'Entrega: ' + e.t, 'unir'); });
+  (UNIR.tests || []).forEach(x => add(x.f, `Test T${x.tema}: ${asigName(x.asig)}`, 'semana'));
+  (UNIR.eventos || []).forEach(e => add(e.f, e.t, 'semana'));
+  const span = Math.min(400, Math.max(90, ...marks.map(m => days(m.f) + 12)));
+  const pos = f => Math.max(0, Math.min(100, days(f) / span * 100)) + '%';
+  const fmt = f => new Date(f + 'T00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+  const track = el('div', { className: 'rtrack' }, el('div', { className: 'rail' }));
+  // Meses
+  const d = new Date(t0 + 'T00:00'); d.setDate(1); let alt = false;
+  for (d.setMonth(d.getMonth() + 1); days(iso(d)) <= span; d.setMonth(d.getMonth() + 1)) {
+    const m = el('div', { className: 'rmes' + (alt ? ' alt' : ''), 'aria-hidden': 'true' }, el('span', { textContent: d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '') }));
+    m.style.left = pos(iso(d)); track.append(m); alt = !alt;
+  }
+  if (ex.hasta >= t0) { const b = el('div', { className: 'rband', 'aria-hidden': 'true' }); b.style.left = pos(ex.desde < t0 ? t0 : ex.desde); b.style.width = `calc(${pos(ex.hasta)} - ${pos(ex.desde < t0 ? t0 : ex.desde)})`; track.append(b); }
+  track.append(el('div', { className: 'rhoy', 'aria-hidden': 'true' }, el('span', { textContent: 'Hoy' })));
+  const info = el('div', { className: 'rinfo', 'aria-live': 'polite' });
+  const VN = Object.fromEntries(VISTAS.map(([v, l]) => [v, l]));
+  const show = (m, btn, g = [m]) => {
+    track.querySelectorAll('.rmk.sel').forEach(x => x.classList.remove('sel')); btn?.classList.add('sel');
+    const n = days(m.f), cuando = n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
+    const rango = m.t === 'Exámenes UNIR' ? `${fmt(ex.desde)} al ${fmt(ex.hasta)}` : fmt(m.f);
+    const go = el('button', { textContent: 'Abrir ' + VN[m.go] }); go.onclick = () => { location.hash = m.go; };
+    const otros = g.filter(x => x !== m).map(x => `${x.t} (${fmt(x.f)})`).join('; ');
+    info.replaceChildren(el('b', { textContent: m.t }), el('span', { textContent: `${rango}, ${cuando}` }), go, otros ? el('small', { className: 'nota', textContent: 'También: ' + otros }) : null);
+  };
+  // Marcas a menos del 8 % del ancho se agrupan en una sola, para que cada una sea tocable (≥ 24 px)
+  const grupos = [];
+  marks.sort((a, b) => a.f < b.f ? -1 : 1).forEach(m => { const g = grupos.at(-1); if (g && (days(m.f) - days(g[0].f)) / span < .08) g.push(m); else grupos.push([m]); });
+  grupos.forEach(g => {
+    const m = g.find(x => x.major) || g[0], txt = g.map(x => `${x.t} (${fmt(x.f)})`).join('; ');
+    const b = el('button', { className: 'rmk' + (m.major ? ' major' : ''), 'aria-label': g.length > 1 ? `${g.length} fechas: ${txt}` : `${m.t}, ${fmt(m.f)}, en ${days(m.f)} días`, title: txt });
+    if (m.major) b.append(el('span', { className: 'lbl' + (days(m.f) / span > .7 ? ' der' : ''), textContent: m.t.replace(' UNIR', '') }));
+    b.style.left = pos(g[0].f); b.style.setProperty('--i', track.querySelectorAll('.rmk').length); b.onclick = () => show(m, b, g); track.append(b);
+  });
+  const prox = marks.find(m => m.major) || marks[0];
+  if (prox) show(prox, null); else info.append(el('span', { className: 'nota', textContent: 'Sin exámenes ni hitos con fecha. Se añaden desde el calendario o el perfil privado.' }));
+  const r = el('div', { className: 'regla' + (reglaVista ? '' : ' intro'), role: 'group', 'aria-label': 'Regla de campaña: próximos exámenes e hitos' }, track, info); reglaVista = true; return r;
+}
 function hanseiBox() {
   const d = today(), h = st.hansei[d] || {};
-  const mk = (k, ph) => { const t = el('textarea', { value: h[k] || '', placeholder: ph, rows: 2, maxLength: 500 }); t.onchange = () => { st.hansei[d] = { ...(st.hansei[d] || {}), [k]: t.value.slice(0, 500) }; save(); toast('Reflexión guardada'); }; return t; };
-  return el('div', { className: 'group hansei' }, mk('bien', '✅ ¿Qué ha ido bien hoy?'), mk('mejora', '🔧 ¿Qué mejoro mañana? (kaizen: un cambio pequeño)'));
+  const mk = (k, lb, ph) => { const t = el('textarea', { value: h[k] || '', placeholder: ph, rows: 2, maxLength: 500 }); t.onchange = () => { st.hansei[d] = { ...(st.hansei[d] || {}), [k]: t.value.slice(0, 500) }; save(); toast('Reflexión guardada'); }; return el('label', {}, lb, t); };
+  return el('div', { className: 'group hansei' }, mk('bien', 'Qué ha ido bien hoy', '¿Qué ha ido bien hoy?'), mk('mejora', 'Qué mejoro mañana (kaizen: un cambio pequeño)', '¿Qué mejoro mañana?'));
 }
 
 // ───────────── Semana: agenda + Kaizen ─────────────
@@ -243,15 +326,15 @@ function vSemana() {
   const dias = [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() + i); return x; });
   const agenda = el('div', { className: 'week' }, ...dias.map(x => {
     const f = iso(x), dow = x.getDay() || 7;
-    const ev = [...UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f === f && !st.tasks['ent:' + e.i]).map(e => ({ c: 'urg', t: '📌 ' + e.t, s: asigName(e.asig) })),
-      ...(UNIR.clasesFechadas?.length ? UNIR.clasesFechadas.filter(c => c.f === f) : UNIR.clases.filter(c => c.dow === dow)).map(c => ({ c: 'cls', t: `🎓 ${c.h} ${asigName(c.asig)}` })),
-      ...(UNIR.eventos || []).filter(e => e.f === f).map(e => ({ c: 'urg', t: `📅 ${e.h} ${e.t}` })),
-      ...(UNIR.tests || []).filter(x => x.f === f).map(x => ({ c: 'hito', t: `✏️ Test T${x.tema} ${asigName(x.asig)}` })),
-      ...UNIR.hitos.filter(h => h.f === f).map(h => ({ c: 'hito', t: '⭐ ' + h.t }))];
-    if (f >= UNIR.examenes.desde && f <= UNIR.examenes.hasta) ev.unshift({ c: 'urg', t: '📝 Periodo de exámenes UNIR' });
-    if (taiExamen() === f) ev.unshift({ c: 'urg', t: '📝 EXAMEN TAI' });
+    const ev = [...UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f === f && !st.tasks['ent:' + e.i]).map(e => ({ c: 'urg', t: 'Entrega: ' + e.t, s: asigName(e.asig) })),
+      ...(UNIR.clasesFechadas?.length ? UNIR.clasesFechadas.filter(c => c.f === f) : UNIR.clases.filter(c => c.dow === dow)).map(c => ({ c: 'cls', t: `${c.h} ${asigName(c.asig)}` })),
+      ...(UNIR.eventos || []).filter(e => e.f === f).map(e => ({ c: 'urg', t: `${e.h} ${e.t}` })),
+      ...(UNIR.tests || []).filter(x => x.f === f).map(x => ({ c: 'hito', t: `Test T${x.tema} ${asigName(x.asig)}` })),
+      ...UNIR.hitos.filter(h => h.f === f).map(h => ({ c: 'hito', t: h.t }))];
+    if (f >= UNIR.examenes.desde && f <= UNIR.examenes.hasta) ev.unshift({ c: 'urg', t: 'Periodo de exámenes UNIR' });
+    if (taiExamen() === f) ev.unshift({ c: 'urg', t: 'Examen TAI' });
     return el('div', { className: 'day' + (f === today() ? ' now' : '') }, el('div', { className: 'dh', textContent: x.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }) }),
-      ...(ev.length ? ev.map(e => el('div', { className: 'ev ' + e.c, title: e.s || '', textContent: e.t })) : [el('div', { className: 'ev free', textContent: 'Libre · repaso + TAI' })]));
+      ...(ev.length ? ev.map(e => el('div', { className: 'ev ' + e.c, title: e.s || '', textContent: e.t })) : [el('div', { className: 'ev free', textContent: 'Libre: repaso y TAI' })]));
   }));
   // Kaizen: esta semana vs la anterior
   const rango = off => [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() - i - off); return iso(x); });
@@ -260,13 +343,13 @@ function vSemana() {
   const delta = (x, y) => y ? (x >= y ? `▲ +${x - y}` : `▼ ${x - y}`) : '';
   const maxM = Math.max(1, ...Object.values(A.m));
   const bars = el('div', { className: 'group' }, el('div', { className: 'gt', textContent: 'Minutos por área (7 días)' }),
-    ...(Object.keys(A.m).length ? Object.entries(A.m).sort((x, y) => y[1] - x[1]).map(([ar, v]) => el('div', { className: 'hbar' }, el('span', { className: 'chip ' + ar, textContent: ar }), el('div', { className: 'bar grow' }, el('i', { style: `width:${v / maxM * 100}%` })), el('b', { textContent: v + ' min' })))
-      : [el('small', { textContent: 'Usa ▶ en las tareas para medir tu tiempo.' })]));
+    ...(Object.keys(A.m).length ? Object.entries(A.m).sort((x, y) => y[1] - x[1]).map(([ar, v]) => el('div', { className: 'hbar' }, el('span', { className: 'chip ' + ar, textContent: ar }), el('div', { className: 'bar grow' }, el('i', { style: `width:${v / maxM * 100}%;background:var(--c-${{ Inglés: 'Ingles' }[ar] || (['UNIR', 'TAI', 'Ruta', 'CV'].includes(ar) ? ar : 'Otros')})` })), el('b', { textContent: v + ' min' })))
+      : [el('small', { textContent: 'Usa el botón de cronómetro de cada tarea para medir tu tiempo.' })]));
   const mejoras = rango(0).map(d => [d, st.hansei[d]?.mejora]).filter(x => x[1]);
   return [
     el('h2', { textContent: 'Próximos 7 días' }), agenda,
     el('h2', { textContent: '改善 Kaizen · revisión semanal' }),
-    el('section', { className: 'kpis' }, card(A.t, `Tareas hechas ${delta(A.t, Bw.t)}`), card(A.min + ' min', `Tiempo medido ${delta(A.min, Bw.min)}`), card(racha() + ' 🔥', 'Racha actual'), card(rango(0).filter(d => st.hansei[d]).length + '/7', 'Días con reflexión')),
+    el('section', { className: 'kpis' }, card(A.t, `Tareas hechas ${delta(A.t, Bw.t)}`), card(A.min + ' min', `Tiempo medido ${delta(A.min, Bw.min)}`), card(racha() + ' d', 'Racha actual'), card(rango(0).filter(d => st.hansei[d]).length + '/7', 'Días con reflexión')),
     bars,
     el('div', { className: 'group' }, el('div', { className: 'gt', textContent: 'Tus propuestas de mejora esta semana' }),
       ...(mejoras.length ? mejoras.map(([d, t]) => el('div', { className: 'nota', textContent: `${d.slice(5)} · ${t}` })) : [el('small', { textContent: 'Escribe cada día en Hansei qué mejorarías: aquí verás el patrón.' })])),
@@ -274,10 +357,11 @@ function vSemana() {
 }
 
 function heat() {
-  const row = el('div', { className: 'heat' });
+  const row = el('div', { className: 'heat', role: 'list' }); let tt = 0, tm = 0, activos = 0;
   for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = iso(d); const n = Object.keys(st.log[k] || {}).length; const m = Object.values(st.mins[k] || {}).reduce((a, b) => a + b, 0);
-    row.append(el('div', { className: 'cell l' + Math.min(4, n), title: `${k}: ${n} tareas, ${m} min` }, el('span', { textContent: k.slice(8) }))); }
-  return row;
+    tt += n; tm += m; if (n) activos++;
+    row.append(el('div', { className: 'cell l' + Math.min(4, n) + (i === 0 ? ' hoy' : ''), role: 'listitem', title: `${k}: ${n} tareas, ${m} min`, 'aria-label': `${k}: ${n} tareas, ${m} min` }, el('span', { textContent: k.slice(8) }))); }
+  return el('div', {}, row, el('p', { className: 'nota', textContent: `${activos} de 14 días con actividad: ${tt} tareas y ${tm} min cronometrados.` }));
 }
 
 function vUnir() {
@@ -286,8 +370,10 @@ function vUnir() {
   return [
     el('div', { className: 'mode normal', textContent: `Exámenes: del ${UNIR.examenes.desde} al ${UNIR.examenes.hasta} (eliges el día y la sede en el campus). Extraordinaria: semana del ${UNIR.examenes.extra}.` }),
     el('h2', { textContent: 'Entregas pendientes' }),
+    prox.length ? null : el('p', { className: 'empty', textContent: 'No hay entregas pendientes. Llegan desde el perfil privado al sincronizar.' }),
     ...prox.map(e => taskRow({ k: 'ent:' + e.i, perm: true, area: 'UNIR', urg: days(e.f) <= 3, t: e.t, sub: `${asigName(e.asig)} · ${e.f} (${days(e.f)} días)` })),
-    el('h2', { textContent: 'Repaso por temas' }), el('p', { className: 'nota', textContent: 'Pulsa un tema para anotar un repaso hoy · 📗 apuntes definitivos · 🧩 material interactivo · pasa el ratón para ver el título' }),
+    el('h2', { textContent: 'Repaso por temas' }), el('p', { className: 'nota', textContent: 'Pulsa un tema para anotar un repaso hoy. El color se intensifica con cada ronda.' }),
+    el('div', { className: 'legend' }, ...[['r0', 'Sin repasar'], ['r1', '1 repaso'], ['r2', '2 repasos'], ['r3', '3 o más'], ['def', 'Apuntes definitivos'], ['int', 'Material interactivo']].map(([c, l]) => el('span', {}, el('i', { className: 'sw tema ' + c, 'aria-hidden': 'true' }), l))),
     ...UNIR.asignaturas.map(a => {
       const n = nTemas(a), exam = st.cfg['exam_' + a.id] || '';
       const inp = el('input', { type: 'date', value: exam, 'aria-label': 'Fecha de examen' }); inp.onchange = () => { st.cfg['exam_' + a.id] = inp.value; save(); render(); };
@@ -295,15 +381,16 @@ function vUnir() {
       const temas = el('div', { className: 'temas' });
       let rep = 0, defs = 0;
       for (let k = 1; k <= n; k++) { const r = (st.unir[a.id]?.[k] || []).length; if (r) rep++; const mt = UNIR.material?.[a.id]?.[k] || {}; if (mt.definitivo) defs++;
-        const ic = (mt.definitivo ? '📗' : '') + (mt.interactivo ? '🧩' : '');
-        const b = el('button', { className: 'tema r' + Math.min(3, r) + (mt.definitivo ? ' def' : ''), textContent: `T${k}${ic ? ' ' + ic : ''}${r ? ' ×' + r : ''}`, title: `${mt.titulo || 'Tema ' + k}\n${mt.definitivo ? '📗 Apuntes definitivos listos' : '⏳ Sin apuntes definitivos aún'}${mt.interactivo ? '\n🧩 Material interactivo' : ''}\nRepasos: ${(st.unir[a.id]?.[k] || []).join(', ') || 'ninguno'}` });
-        b.onclick = () => { st.unir[a.id] ||= {}; (st.unir[a.id][k] ||= []).push(today()); save(); render(); }; temas.append(b); }
+        const desc = `${mt.titulo || 'Tema ' + k}. ${mt.definitivo ? 'Apuntes definitivos listos' : 'Sin apuntes definitivos aún'}${mt.interactivo ? '. Material interactivo' : ''}. Repasos: ${(st.unir[a.id]?.[k] || []).join(', ') || 'ninguno'}`;
+        const b = el('button', { className: 'tema r' + Math.min(3, r) + (mt.definitivo ? ' def' : '') + (mt.interactivo ? ' int' : ''), textContent: `T${k}${r ? ' ×' + r : ''}`, title: desc, 'aria-label': `T${k}${r ? ' ×' + r : ''}: ${desc}` });
+        b.onclick = () => { st.unir[a.id] ||= {}; (st.unir[a.id][k] ||= []).push(today()); save(); render(); toast(`Repaso anotado: ${mt.titulo || a.t + ', tema ' + k}`); }; temas.append(b); }
       const pr = Math.round(rep / n * 100);
       return el('div', { className: 'group subj' }, el('div', { className: 'gt', textContent: a.t }),
         el('div', { className: 'subjbar' }, el('div', { className: 'bar grow' }, el('i', { style: `width:${pr}%` })), el('small', { textContent: `${rep}/${n} temas repasados · ${defs}/${n} con apuntes definitivos` })),
         el('div', { className: 'row' }, el('small', { textContent: 'Examen:' }), inp, exam ? el('small', { textContent: `(${days(exam)} días)` }) : null, el('small', { textContent: 'Temas:' }), nt), temas);
     }),
     el('h2', { textContent: 'Hitos' }),
+    UNIR.hitos.length ? null : el('p', { className: 'empty', textContent: 'Sin hitos registrados. Se añaden en el perfil privado.' }),
     ...UNIR.hitos.map((h, i) => taskRow({ k: 'hito:' + i, perm: true, t: h.t, sub: h.f })),
   ];
 }
@@ -312,22 +399,27 @@ function vTai() {
   const studied = taiStudied(), hechos = studied.size, te = taiExamen();
   const f = el('input', { type: 'date', value: te || '', 'aria-label': 'Fecha examen TAI' }); f.onchange = () => { st.cfg.taiExamen = f.value || null; save(); render(); };
   const nota = el('input', { type: 'number', step: '0.01', min: 0, max: 10, placeholder: 'Nota del test (0–10)', className: 'grow' });
-  const add = el('button', { textContent: 'Guardar test' }); add.onclick = () => { const v = +nota.value; if (nota.value === '' || v < 0 || v > 10) return; st.tai.tests.push({ f: today(), n: v }); setDone('tai-test', true); save(); render(); };
+  const add = el('button', { className: 'pri', textContent: 'Guardar test' }); add.onclick = () => { const v = +nota.value; if (nota.value === '' || v < 0 || v > 10) return; st.tai.tests.push({ f: today(), n: v }); setDone('tai-test', true); save(); render(); };
   const all = taiTests(), ult = all.slice(-10); const media = ult.length ? (ult.reduce((a, b) => a + b.n, 0) / ult.length).toFixed(2) : '—';
-  const temas = el('div', { className: 'temas' });
-  for (let k = 1; k <= TAI.temas; k++) { const fromCampus = studied.has(k) && !st.tai.temas[k];
-    const b = el('button', { className: 'tema ' + (studied.has(k) ? (fromCampus ? 'r3' : 'r2') : 'r0'), textContent: (TAI_TEMAS[k - 1] ? TAI_TEMAS[k - 1].b + '.' + TAI_TEMAS[k - 1].t : k), title: taiTit(k) + (st.tai.temas[k] ? ' · ' + st.tai.temas[k] : ' · sin estudiar') });
-    b.onclick = () => { if (st.tai.temas[k]) delete st.tai.temas[k]; else st.tai.temas[k] = today(); save(); render(); }; temas.append(b); }
+  // Temario legible: los títulos se ven sin pasar el ratón, agrupados por bloque
+  const temas = el('div', { className: 'bloques' }), bloques = {};
+  for (let k = 1; k <= TAI.temas; k++) { const fromCampus = studied.has(k) && !st.tai.temas[k], x = TAI_TEMAS[k - 1];
+    const estadoTxt = st.tai.temas[k] ? 'estudiado el ' + st.tai.temas[k] : fromCampus ? 'estudiado en TAI Campus' : 'sin estudiar';
+    const b = el('button', { className: 'tema tl ' + (studied.has(k) ? (fromCampus ? 'r3' : 'r2') : 'r0'), title: `${taiTit(k)}: ${estadoTxt}`, 'aria-pressed': String(studied.has(k)) },
+      el('span', { className: 'cod', textContent: x ? x.b + '.' + x.t : String(k) }), el('span', { className: 'tit', textContent: x ? x.tit : 'Tema ' + k }));
+    b.onclick = () => { if (st.tai.temas[k]) delete st.tai.temas[k]; else st.tai.temas[k] = today(); save(); render(); };
+    const bk = x ? x.b : '—'; if (!bloques[bk]) { bloques[bk] = el('div', { className: 'bloque' }, el('h3', { textContent: 'Bloque ' + bk })); temas.append(bloques[bk]); } bloques[bk].append(b); }
+  const campus = link(TAI.app, 'Abrir TAI Campus'); if (campus instanceof Element) campus.append(icon('ext'));
   return [
     el('div', { className: 'mode normal', textContent: TAI.convocatoria }),
-    el('section', { className: 'kpis' }, card(`${hechos}/${TAI.temas}`, 'Temas estudiados', el('div', { className: 'bar' }, el('i', { style: `width:${hechos / TAI.temas * 100}%` }))), card(media, 'Media de los últimos 10 tests'), card(all.length, 'Tests hechos'), card((st.taiCampus?.streak || 0) + ' 🔥', 'Racha en TAI Campus')),
+    el('section', { className: 'kpis' }, card(`${hechos}/${TAI.temas}`, 'Temas estudiados', el('div', { className: 'bar' }, el('i', { style: `width:${hechos / TAI.temas * 100}%` }))), card(media, 'Media de los últimos 10 tests'), card(all.length, 'Tests hechos'), card((st.taiCampus?.streak || 0) + ' d', 'Racha en TAI Campus')),
     el('div', { className: 'row' }, el('small', { textContent: 'Fecha de examen (cuando salga en BOE):' }), f),
-    el('p', {}, link(TAI.app, 'Abrir TAI Campus →')),
+    el('p', {}, campus),
     el('div', { className: 'row' }, nota, add),
-    el('h2', { textContent: 'Temario (pulsa un tema para marcarlo como estudiado)' }), temas,
+    el('h2', { textContent: 'Temario' }), el('p', { className: 'nota', textContent: 'Pulsa un tema para marcarlo como estudiado. En color sólido, los que vienen de TAI Campus.' }), temas,
     el('h2', { textContent: 'Tests recientes' }),
-    st.taiCampus ? el('p', { className: 'nota', textContent: `Conectado con TAI Campus · última lectura ${st.taiCampus.at?.slice(0, 16).replace('T', ' ')} · los temas en degradado vienen de allí` }) : el('p', { className: 'nota', textContent: 'Abre TAI Campus en este navegador y su progreso aparecerá aquí.' }),
-    el('ul', {}, ...all.slice(-15).reverse().map(t => el('li', { className: 'mini', textContent: `${t.f} · ${t.n.toFixed(1)} · ${t.src}${t.tit ? ' · ' + t.tit : ''}` }))),
+    st.taiCampus ? el('p', { className: 'nota', textContent: `Conectado con TAI Campus. Última lectura: ${st.taiCampus.at?.slice(0, 16).replace('T', ' ')}.` }) : el('p', { className: 'nota', textContent: 'Abre TAI Campus en este navegador y su progreso aparecerá aquí.' }),
+    all.length ? el('ul', {}, ...all.slice(-15).reverse().map(t => el('li', { className: 'mini' }, el('span', { className: 'mono', textContent: t.f + '  ' }), el('b', { className: 'mono', textContent: t.n.toFixed(1) }), el('span', { textContent: `  ${t.src}${t.tit ? ': ' + t.tit : ''}` })))) : el('p', { className: 'empty', textContent: 'Aún no hay tests. Guarda la nota arriba o haz uno en TAI Campus.' }),
   ];
 }
 
@@ -338,22 +430,22 @@ function vRuta() {
   const fb = el('nav', { className: 'sub' }, ...FASES.map(([v, l]) => { const b = el('button', { textContent: l, 'aria-pressed': String(v === fase) }); b.onclick = () => { fase = v; render(); }; return b; }));
   const rows = ITEMS.filter(i => fase === '*' || String(i.fase) === fase).map(i => {
     const e = estado(i);
-    const sel = el('select', { 'aria-label': 'Estado' }, Object.entries(ESTADOS).map(([v, l]) => el('option', { value: v, textContent: l, selected: v === e })));
-    sel.onchange = () => { st.items[i.id] = { estado: sel.value, fecha: today() }; save(); render(); };
+    const sel = el('select', { 'aria-label': 'Estado: ' + i.t }, Object.entries(ESTADOS).map(([v, l]) => el('option', { value: v, textContent: l, selected: v === e })));
+    sel.onchange = () => { st.items[i.id] = { estado: sel.value, fecha: today() }; save(); vt(render); };
     const li = el('li', { className: 'it ' + e }, sel, el('div', {}, el('div', { className: 't' }, link(i.url, i.t)),
       el('div', { className: 'meta' }, el('span', { className: 'tag', textContent: i.area }), el('span', { className: 'tag ' + i.coste, textContent: i.coste }), i.badge !== 'no' ? el('span', { className: 'tag badge', textContent: 'badge ' + i.badge }) : null),
       i.nota ? el('div', { className: 'nota', textContent: i.nota }) : null,
-      i.aporte && i.aporte !== '—' ? el('div', { className: 'aporte', textContent: '➜ ' + i.aporte }) : null));
-    li.dataset.e = e === 'parked' ? 'todo' : e; li.dataset.area = i.area; return li;
+      i.aporte && i.aporte !== '—' ? el('div', { className: 'aporte', textContent: i.aporte }) : null));
+    li.dataset.e = e === 'parked' ? 'todo' : e; li.dataset.area = i.area; li.style.viewTransitionName = 'it-' + i.id.replace(/[^\w-]/g, '_'); return li;
   });
   return [
     el('section', { className: 'kpis' }, card(Math.round(done / act.length * 100) + ' %', `Ruta activa (${done}/${act.length})`), card(doing, `En curso (límite ${WIP_LIMIT})`), card(ITEMS.filter(i => estado(i) === 'done' && i.badge !== 'no').length, 'Credenciales con badge')),
     doing > WIP_LIMIT ? el('div', { className: 'mode tai', textContent: `Tienes ${doing} cosas en curso. Cierra alguna antes de empezar otra: el máximo son ${WIP_LIMIT}.` }) : null,
-    el('div', { className: 'row' }, ...[['kanban', '▦ Kanban'], ['tema', '◫ Por temática']].map(([v, l]) => { const b = el('button', { className: 'seg' + ((st.cfg.rutaVista || 'kanban') === v ? ' on' : ''), textContent: l }); b.onclick = () => { st.cfg.rutaVista = v; save(); render(); }; return b; })),
+    el('div', { className: 'seggroup', role: 'group', 'aria-label': 'Vista de la ruta' }, ...[['kanban', 'Kanban'], ['tema', 'Por temática']].map(([v, l]) => { const b = el('button', { className: 'seg' + ((st.cfg.rutaVista || 'kanban') === v ? ' on' : ''), textContent: l, 'aria-pressed': String((st.cfg.rutaVista || 'kanban') === v) }); b.onclick = () => { st.cfg.rutaVista = v; save(); render(); }; return b; })),
     botonesClaude(),
-    el('div', { className: 'row' }, ...['gratis', 'bonificable', 'pago'].map(c => el('span', { className: 'tag ' + c, textContent: `${c}: ${ITEMS.filter(i => i.coste === c && i.fase !== 'A').length}` }))),
+    el('div', { className: 'counts' }, ...['gratis', 'bonificable', 'pago'].map(c => el('span', { className: 'tag ' + c }, c + ': ', el('b', { textContent: ITEMS.filter(i => i.coste === c && i.fase !== 'A').length })))),
     fb, (st.cfg.rutaVista === 'tema') ? el('div', {}, ...[...new Set(rows.map(r => r.dataset.area))].sort((x, y) => (y.startsWith('IA') - x.startsWith('IA')) || x.localeCompare(y)).map(ar => el('div', { className: 'group' }, el('div', { className: 'gt', textContent: `${ar} · ${rows.filter(r => r.dataset.area === ar && r.dataset.e === 'done').length}/${rows.filter(r => r.dataset.area === ar).length}` }), el('ul', {}, ...rows.filter(r => r.dataset.area === ar))))) : fase === 'A' ? el('ul', {}, ...rows) : el('div', { className: 'kanban' }, ...[['todo', 'Pendiente'], ['doing', `En curso · WIP ${doing}/${WIP_LIMIT}`], ['done', 'Hecho']].map(([e, l]) =>
-      el('div', { className: 'col' + (e === 'doing' && doing > WIP_LIMIT ? ' over' : '') }, el('div', { className: 'colh', textContent: l }), el('ul', {}, ...rows.filter(r => r.dataset.e === e))))),
+      el('div', { className: 'col' + (e === 'doing' && doing > WIP_LIMIT ? ' over' : '') }, el('div', { className: 'colh' }, el('span', { textContent: l }), el('span', { className: 'mono', textContent: rows.filter(r => r.dataset.e === e).length })), el('ul', {}, ...(rows.some(r => r.dataset.e === e) ? rows.filter(r => r.dataset.e === e) : [el('li', { className: 'empty', textContent: 'Nada aquí en esta fase.' })]))))),
   ];
 }
 
@@ -362,7 +454,7 @@ function vCv() {
     el('h2', { textContent: 'Tareas de CV y marca personal' }),
     ...TASKS.map(t => taskRow({ k: t.id, perm: true, area: 'CV', t: t.t, checked: t.hecho || !!st.tasks[t.id] })),
     el('h2', { textContent: 'Proyectos de portfolio (GitHub)' }),
-    el('ul', {}, ...PROJECTS.map(p => el('li', { className: 'it' }, el('span', { textContent: '◆' }), el('div', {}, el('div', { className: 't', textContent: p.t }), el('div', { className: 'nota', textContent: p.stack }))))),
+    el('ul', {}, ...PROJECTS.map(p => el('li', { className: 'it proj' }, el('div', {}, el('div', { className: 't', textContent: p.t }), el('div', { className: 'nota', textContent: p.stack }))))),
     el('h2', { textContent: 'Sincronización privada' }), vSync(),
     el('h2', { textContent: 'Copia de seguridad' }),
     el('div', { className: 'row' }, el('button', { textContent: 'Exportar JSON', onclick: exportar }), el('button', { textContent: 'Importar JSON', onclick: () => document.getElementById('file').click() })),
@@ -383,10 +475,10 @@ EN CURSO:\n${by('doing')}\nHECHO:\n${by('done')}\nPENDIENTE:\n${by('todo')}`;
   return ctx + '\n\n' + pide;
 }
 function botonesClaude() {
-  const mk = (txt, modo) => { const b = el('button', { textContent: txt }); b.onclick = async () => {
+  const mk = (ic, txt, modo) => { const b = el('button', {}, icon(ic), txt); b.onclick = async () => {
     const p = promptClaude(modo); try { await navigator.clipboard.writeText(p); } catch {}
     window.open('https://claude.ai/new?q=' + encodeURIComponent(p), '_blank', 'noopener'); toast('Abriendo Claude (prompt copiado también)'); }; return b; };
-  return el('div', { className: 'row' }, mk('🔎 Buscar cursos nuevos con Claude', 'buscar'), mk('🧭 Optimizar mi ruta con Claude', 'optimizar'));
+  return el('div', { className: 'row' }, mk('search', 'Buscar cursos nuevos con Claude', 'buscar'), mk('compass', 'Optimizar mi ruta con Claude', 'optimizar'));
 }
 
 function vSync() {
@@ -398,29 +490,30 @@ function vSync() {
   } else {
     const tk = el('input', { type: 'password', placeholder: 'github_pat_…', autocomplete: 'off', spellcheck: false, className: 'grow', 'aria-label': 'Token' });
     const rp = el('input', { type: 'text', value: DEFAULT_REPO, 'aria-label': 'Repositorio de datos' });
-    const go = el('button', { textContent: 'Conectar' });
+    const go = el('button', { className: 'pri', textContent: 'Conectar' });
     const msg = el('small', {});
     go.onclick = async () => { try { setToken(tk.value.trim(), rp.value.trim()); tk.value = ''; msg.textContent = 'Conectando…'; await connect(); render(); } catch (e) { clearToken(); msg.textContent = e.message; } };
     box.append(el('div', { className: 'gt', textContent: 'Conecta este dispositivo (una sola vez)' }),
       el('small', { textContent: 'Crea un token fine-grained con acceso SOLO al repositorio de datos (Contents: Read and write) y pégalo aquí. Queda guardado únicamente en este navegador.' }),
-      el('p', {}, link('https://github.com/settings/personal-access-tokens/new', 'Crear token en GitHub →')),
+      el('p', {}, (() => { const a = link('https://github.com/settings/personal-access-tokens/new', 'Crear token en GitHub'); if (a instanceof Element) a.append(icon('ext')); return a; })()),
       el('div', { className: 'row' }, tk, rp, go), msg);
   }
   return box;
 }
 
 // ───────────── Tema claro/oscuro ─────────────
-const THEMES = ['auto', 'light', 'dark'], TI = { auto: '🌓', light: '☀️', dark: '🌙' };
+const THEMES = ['auto', 'light', 'dark'], TN = { auto: 'automático', light: 'claro', dark: 'oscuro' };
 const getTheme = () => { try { return localStorage.getItem('cyberRoadmap.theme') || 'auto'; } catch { return 'auto'; } };
-function applyTheme() { const t = getTheme(); document.documentElement.dataset.theme = t; const b = document.getElementById('theme'); if (b) { b.textContent = TI[t]; b.title = 'Tema: ' + t; }
-  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#070b16' : '#f4f6fb'); }
-document.getElementById('theme').onclick = () => { const t = THEMES[(THEMES.indexOf(getTheme()) + 1) % 3]; try { localStorage.setItem('cyberRoadmap.theme', t); } catch {} applyTheme(); toast('Tema: ' + { auto: 'automático', light: 'claro', dark: 'oscuro' }[t]); };
+function applyTheme() { const t = getTheme(); document.documentElement.dataset.theme = t; const b = document.getElementById('theme'); if (b) { b.replaceChildren(icon(t)); b.title = 'Tema: ' + TN[t]; b.setAttribute('aria-label', `Tema ${TN[t]}. Pulsa para cambiarlo`); }
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#101317' : '#f5f4ef'); }
+document.getElementById('theme').onclick = () => { const t = THEMES[(THEMES.indexOf(getTheme()) + 1) % 3]; try { localStorage.setItem('cyberRoadmap.theme', t); } catch {} applyTheme(); toast('Tema: ' + TN[t]); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); applyTheme();
 
 function render() {
-  document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l, ic]) => { const b = el('button', { className: 'tab', title: l, 'aria-pressed': String(v === vista) }, el('span', { className: 'ic', textContent: ic }), el('span', { className: 'lb', textContent: l })); b.onclick = () => { vista = v; location.hash = v; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; return b; }));
+  document.getElementById('tabs').replaceChildren(...VISTAS.map(([v, l, sh]) => { const b = el('button', { className: 'tab', title: l, 'aria-pressed': String(v === vista) }, icon(v), el('span', { className: 'lb', textContent: l }), el('span', { className: 'sh', textContent: sh })); b.onclick = () => { if (v === vista) return; vt(() => { vista = v; history.pushState(null, '', '#' + v); render(); }); window.scrollTo({ top: 0, behavior: calma() ? 'auto' : 'smooth' }); }; return b; }));
   const f = { hoy: vHoy, semana: vSemana, unir: vUnir, tai: vTai, ruta: vRuta, cv: vCv }[vista] || vHoy;
   document.getElementById('view').replaceChildren(...f().filter(Boolean));
+  recienHecho = null;
   setSync(syncState);
 }
 
