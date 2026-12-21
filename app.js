@@ -4,7 +4,7 @@ import { getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEF
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
@@ -243,6 +243,11 @@ const DIAS = [['L', 1, 'Escritura'], ['M', 2, 'Nightcore'], ['X', 3, 'Laboratori
 // Pasos del catálogo privado (clave = índice) más los que se añaden desde la app (clave = x + índice)
 const pasos = p => [...(p.backlog || []).map((t, i) => ({ k: String(i), t })), ...(st.proy[p.id]?.extra || []).map((t, i) => ({ k: 'x' + i, t }))];
 const bkDone = p => { const bk = pasos(p), d = st.proy[p.id]?.bk || {}; return { n: bk.length, ok: bk.filter(x => d[x.k]).length }; };
+const fechaCorta = f => new Date(f + 'T00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', ...(f.slice(0, 4) !== today().slice(0, 4) ? { year: 'numeric' } : {}) });
+// Proyectos programados: siguen en Pausa hasta su fecha «desde» y entonces la app propone activarlos
+const toca = () => PROY.map(pState).filter(p => p.desde && p.estado === 'pausa' && days(p.desde) <= 0).sort((x, y) => x.desde < y.desde ? -1 : 1).slice(0, 1).map(p => {
+  const b = el('button', { className: 'btn', textContent: 'Activar' }); b.onclick = () => { setP(p.id, { estado: 'activo' }); toast('Activo: ' + p.t); };
+  return el('div', { className: 'aviso' }, icon('proy'), el('div', { className: 'grow' }, el('b', { textContent: 'Ya puedes empezar: ' }), p.t), b); });
 const ordenP = (x, y) => (x.orden ?? 99) - (y.orden ?? 99) || (x.prio || 9) - (y.prio || 9);
 let abierto = null;
 function vProyectos() {
@@ -254,7 +259,7 @@ function vProyectos() {
     el('div', { className: 'pstat' }, el('div', {}, el('b', { className: 'num' + (act.length > PWIP ? ' mal' : ''), textContent: `${act.length}/${PWIP}` }), el('small', { textContent: 'proyectos activos' }))),
     el('div', { className: 'week7' }, ...DIAS.map(([l, d, t]) => el('div', { className: 'wd' + (d === hoyD ? ' now' : '') }, el('b', { textContent: l }), el('small', { textContent: t }))))));
   if (act.length > PWIP) out.push(el('div', { className: 'mode tai', textContent: `Tienes ${act.length} proyectos activos. Arrastra a «Secundario» los que no toquen esta temporada.` }));
-  out.push(...vBandeja(all));
+  out.push(...toca(), ...vBandeja(all));
   out.push(el('h2', { textContent: 'Tablero' }), el('p', { className: 'nota', textContent: 'Arrastra para mover u ordenar (en el móvil, mantén pulsado). Pulsa una tarjeta para abrirla.' }));
   const board = el('div', { className: 'kboard' });
   for (const [e, l] of PEST) {
@@ -298,11 +303,11 @@ function soltarProyecto(id, lista) {
 }
 const abrirProyecto = id => { abierto = id; pintarPanel(); };
 function pCard(p) {
-  const [ic, col] = TIPO[p.tipo] || TIPO.util, b = bkDone(p), d = p.fecha ? days(p.fecha) : null;
+  const [ic, col] = TIPO[p.tipo] || TIPO.util, b = bkDone(p), d = p.fecha ? days(p.fecha) : null, espera = p.desde && p.estado === 'pausa' && days(p.desde) > 0;
   const t = el('button', { className: 'kt', textContent: p.t }); t.onclick = () => abrirProyecto(p.id);
   const c = el('article', { className: 'kcard' }, el('div', { className: 'kr' }, el('span', { className: 'kic' }, icon(ic)), t, b.n ? el('span', { className: 'kan', title: `${b.ok} de ${b.n} pasos` }, anillo(b.ok / b.n, 22, 'var(--tc)', 3)) : null),
     p.next ? el('p', { textContent: p.next }) : null,
-    (d !== null || (p.prio <= 2 && p.estado === 'activo')) ? el('div', { className: 'meta' }, p.prio <= 2 && p.estado === 'activo' ? el('span', { className: 'tag badge', textContent: 'Prioridad ' + p.prio }) : null, d !== null ? el('span', { textContent: d >= 0 ? `Quedan ${d} días` : `Venció hace ${-d} días` }) : null) : null);
+    (d !== null || espera || (p.prio <= 2 && p.estado === 'activo')) ? el('div', { className: 'meta' }, p.prio <= 2 && p.estado === 'activo' ? el('span', { className: 'tag badge', textContent: 'Prioridad ' + p.prio }) : null, espera ? el('span', { textContent: 'Empieza el ' + fechaCorta(p.desde) }) : null, d !== null ? el('span', { textContent: d >= 0 ? `Quedan ${d} días` : `Venció hace ${-d} días` }) : null) : null);
   c.dataset.id = p.id; c.style.setProperty('--tc', col); c.onclick = ev => { if (!ev.target.closest('button,a')) abrirProyecto(p.id); };
   return c;
 }
@@ -436,6 +441,7 @@ function vHoy() {
       el('p', { textContent: pct === 100 ? 'Plan del día completado.' : pct >= 50 ? 'Vas por buen camino, no pares.' : 'Empieza por lo que está en rojo.' }))), regla()),
     el('div', { className: 'mode ' + m, textContent: banner }),
     focusCard(out),
+    ...(m === 'normal' ? toca() : []),
     ...(perfil?.avisos || []).filter(v => !v.visto && !st.tasks['aviso:' + v.id]).map(v => {
       const ok = el('button', { className: 'tb', title: 'Marcar como visto', 'aria-label': 'Marcar como visto' }, icon('check')); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
       return el('div', { className: 'aviso' }, icon('bell'), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
@@ -697,7 +703,7 @@ function vRuta() {
     const sel = el('select', { 'aria-label': 'Estado: ' + i.t }, Object.entries(ESTADOS).map(([v, l]) => el('option', { value: v, textContent: l, selected: v === e })));
     sel.onchange = () => mover(i.id, sel.value);
     const li = el('li', { className: 'it ' + e }, sel, el('div', {}, el('div', { className: 't' }, link(i.url, i.t)),
-      el('div', { className: 'meta' }, el('span', { className: 'tag', textContent: i.area }), el('span', { className: 'tag ' + i.coste, textContent: i.coste }), i.badge !== 'no' ? el('span', { className: 'tag badge', textContent: 'badge ' + i.badge }) : null),
+      el('div', { className: 'meta' }, el('span', { className: 'tag', textContent: i.area }), el('span', { className: 'tag ' + i.coste, textContent: i.coste }), i.badge !== 'no' ? el('span', { className: 'tag badge', textContent: 'badge ' + i.badge }) : null, i.desde && e === 'todo' && days(i.desde) > 0 ? el('span', { textContent: 'Desde el ' + fechaCorta(i.desde) }) : null),
       i.nota ? el('div', { className: 'nota', textContent: i.nota }) : null,
       i.aporte && i.aporte !== '—' ? el('div', { className: 'aporte', textContent: i.aporte }) : null));
     li.dataset.e = e === 'parked' ? 'todo' : e; li.dataset.area = i.area; li.dataset.id = i.id; li.style.viewTransitionName = 'it-' + i.id.replace(/[^\w-]/g, '_'); return li;

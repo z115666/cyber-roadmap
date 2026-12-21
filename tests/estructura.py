@@ -41,7 +41,7 @@ try:
                 "semana": [(".day", 7, "días de la agenda"), (".kpi", 4, "cifras Kaizen")],
                 "unir": [(".subj", 5, "asignaturas"), (".subj input[type=date]", 5, "fechas de examen"), (".subj input[type=number]", 5, "nº de temas"), (".subj .tema", 50, "temas")],
                 "tai": [(".tema.tl", 34, "temas del temario"), ("input[type=date]", 1, "fecha del examen"), ("input[type=number]", 1, "nota del test"), (".kpi", 4, "cifras")],
-                "cv": [("label.task", 4, "tareas de CV"), ("li.proj", 6, "proyectos"), ("input[type=password]", 1, "token")],
+                "cv": [("label.task", 4, "tareas de CV"), ("li.proj", 8, "proyectos"), ("input[type=password]", 1, "token")],
             }.items():
                 pg.goto(BASE + "#" + vista); pg.reload(); pg.wait_for_timeout(600)
                 for sel, esperado, que in comprobaciones:

@@ -26,3 +26,7 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [x] Gráficos SVG propios con lectura interactiva (tiempo por área, notas del TAI)
 - [x] Service worker (primero la red) y versión visible en el pie
 - [ ] Flashcards con ts-fsrs (sprint 2)
+
+## v3.1.0 (21-dic-2026)
+- [x] Ruta de seguridad en IA: OWASP 2026, HTB COAE, OSAI, SC-500 (AZ-500 retirado), ISO 42001 Auditor Líder
+- [x] Proyectos programados con fecha «desde»: en Pausa hasta que toca y aviso para activarlos
