@@ -257,7 +257,8 @@ function pCard(p) {
   const done = el('button', { className: 'tb', textContent: '✓', title: 'Acción hecha: escribe la siguiente' }); done.onclick = () => { setDone('pa:' + p.id + ':' + (p.next || ''), true); toast('¡Hecho! Define la siguiente acción'); setP(p.id, { next: '' }); };
   const d = p.fecha ? days(p.fecha) : null;
   return el('div', { className: 'pcard ' + p.estado }, el('div', { className: 'row' }, el('b', { className: 'grow' }, p.url ? link(p.url, p.t) : p.t), sel),
-    p.obj ? el('small', { textContent: '🎯 ' + p.obj }) : null, d !== null ? el('small', { textContent: `📅 ${p.fecha} (${d} días)` }) : null,
+    p.obj ? el('small', { textContent: '🎯 ' + p.obj }) : null,
+    p.tiene ? el('small', { textContent: '✔ Tiene: ' + p.tiene }) : null, d !== null ? el('small', { textContent: `📅 ${p.fecha} (${d} días)` }) : null,
     el('div', { className: 'row' }, el('small', { textContent: '➜' }), nx, done),
     Array.isArray(p.backlog) && p.backlog.length ? el('details', {}, el('summary', { textContent: `Backlog (${p.backlog.length})` }), el('ul', { className: 'bl' }, ...p.backlog.map(x => el('li', { textContent: x })))) : null,
     Array.isArray(p.obras) ? el('small', { textContent: 'Obras: ' + p.obras.join(' · ') }) : null);
