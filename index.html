@@ -353,6 +353,17 @@ button:active,.tb:active,.tema:active,label.task:active input{transform:scale(.9
 }
 @media (max-width:480px){.rmes.alt span{visibility:hidden}.rmk .lbl{font-size:11px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ── Proyectos ── */
+.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}.habit{display:flex;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.habit b{min-width:38px;font-variant-numeric:tabular-nums}.habit.ok{border-color:var(--ok)}
+.pcol{margin:12px 0}.colh{font-weight:700;font-size:12px;color:var(--mut);padding:4px 2px;text-transform:uppercase;letter-spacing:.06em}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.pcard{display:grid;gap:6px;background:var(--s1);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:12px;padding:12px}.pcard small{color:var(--mut)}
+.pcard.activo{border-left-color:var(--ok)}.pcard.fecha{border-left-color:var(--ac)}.pcard.secundario{border-left-color:var(--c-Ruta,#8b7cf0)}.pcard.pausa{opacity:.72}.pcard.hecho{opacity:.55}
+.pcard select,.pcard input,.group input[type=text],.group input[type=number]{background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;min-width:0}
+.pcard .row{display:flex;gap:8px;align-items:center;margin:0}.pcard b a{color:var(--tx);text-decoration:none}.pcard b a:hover{color:var(--ac-tx)}
+details summary{cursor:pointer;color:var(--mut);font-size:13px}ul.bl{margin:6px 0 0 18px;list-style:disc;color:var(--mut);font-size:13px}
+.num2{width:130px}
 </style>
 </head>
 <body>

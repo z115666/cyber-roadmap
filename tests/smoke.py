@@ -8,7 +8,7 @@ time.sleep(1.5)
 hoy = dt.date.today().isoformat()
 remoto = {"perfil": {"unir": {"entregas": [{"f": hoy, "h": "23:59", "asig": "apt", "t": "Entrega de prueba"}],
           "clasesFechadas": [{"f": hoy, "h": "17:00–18:00", "asig": "arq"}], "tests": [], "eventos": [], "temas": {"apt": 10}},
-          "notas": {}, "tareas": [], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
+          "notas": {}, "tareas": [], "proyectos": [{"id": "escritos", "t": "Escritos", "estado": "activo", "prio": 1, "next": "Escribir", "obras": ["Obra A"]}], "habitos": [{"id": "h1", "t": "Hábito", "meta": 1, "per": "semana"}], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
           "estado": None}
 st = {"sha": "s0", "conflict": True, "puts": 0}
 def api(route, req):
@@ -32,7 +32,7 @@ try:
             pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST');
                            localStorage.setItem('tai_temario_check', JSON.stringify({'I-1': Date.now()}));
                            localStorage.setItem('tai_hist', JSON.stringify([{tit:'t', fecha: Date.now(), nota: 80}]));""")
-            for v in ["hoy", "semana", "unir", "tai", "ruta", "cv"]:
+            for v in ["hoy", "semana", "proy", "unir", "tai", "ruta", "cv"]:
                 pg.goto(BASE + "#" + v); pg.reload(); pg.wait_for_timeout(900)
                 assert pg.locator("#view").inner_text().strip(), f"vista vacía: {v}"
             pg.goto(BASE + "#hoy"); pg.reload(); pg.wait_for_timeout(1200)

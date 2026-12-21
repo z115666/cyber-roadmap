@@ -12,6 +12,9 @@ PWA con vistas Hoy, Semana, Grado, TAI, Certificaciones y CV · repositorio de d
 - [ ] Vista compacta para el móvil (las 3 tareas del día).
 - [ ] **Radar mensual automático** de cursos gratuitos o con badge (avisos en la app).
 
+## ✅ Sprint 2.5 — Proyectos
+Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller de escritura, proyecto del día por días temáticos.
+
 ## 🔵 Sprint 3 — IA local y portfolio
 - [ ] **IA local con Ollama** (solo en tu PC): preguntas del tema del día, corrección y explicación de fallos; nada sale del equipo.
 - [ ] Página pública de credenciales (Credly, Microsoft Learn, AENOR) para el CV.
