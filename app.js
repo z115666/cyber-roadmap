@@ -4,7 +4,7 @@ import { getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEF
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.2.0';
+const VERSION = '3.2.1';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
@@ -123,6 +123,9 @@ function icon(name) {
   return s;
 }
 const asigName = id => UNIR.asignaturas.find(a => a.id === id)?.t || ({ general: 'TFG / Campus' }[id] || id);
+// Clave estable por contenido: la posición en la lista cambia cada vez que el robot del campus la actualiza
+const clave = (pre, ...x) => pre + ':' + x.join('-').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70);
+const kEnt = e => clave('ent', e.asig, e.t), kHito = h => clave('hito', h.t);
 const estado = it => st.items[it.id]?.estado || it.estado;
 const isDone = k => !!st.log[today()]?.[k];
 const setDone = (k, v) => { const d = today(); st.log[d] ||= {}; if (v) st.log[d][k] = true; else delete st.log[d][k]; save(); };
@@ -147,7 +150,7 @@ function planHoy() {
   const m = modo(), out = [], dow = new Date().getDay() || 7;
   // 1. Entregas en los próximos 10 días
   UNIR.entregas.forEach((e, i) => {
-    const d = days(e.f); const k = 'ent:' + i;
+    const d = days(e.f); const k = kEnt(e);
     if (d >= 0 && d <= 10 && !st.tasks[k]) out.push({ k, area: 'UNIR', urg: d <= 3, t: `Entrega ${d === 0 ? 'HOY' : 'en ' + d + ' días'}: ${e.t}`, sub: asigName(e.asig) + ' · ' + e.f + (e.h ? ' ' + e.h : ''), perm: true });
   });
   // 2. Clases de hoy
@@ -481,7 +484,7 @@ function regla() {
   add(ex.extra, 'Extraordinaria UNIR', 'unir', true);
   add(taiExamen(), 'Examen TAI', 'tai', true);
   UNIR.hitos.forEach(h => add(h.f, h.t, 'unir'));
-  UNIR.entregas.forEach((e, i) => { if (!st.tasks['ent:' + i]) add(e.f, 'Entrega: ' + e.t, 'unir'); });
+  UNIR.entregas.forEach(e => { if (!st.tasks[kEnt(e)]) add(e.f, 'Entrega: ' + e.t, 'unir'); });
   (UNIR.tests || []).forEach(x => add(x.f, `Test T${x.tema}: ${asigName(x.asig)}`, 'semana'));
   (UNIR.eventos || []).forEach(e => add(e.f, e.t, 'semana'));
   const span = Math.min(400, Math.max(90, ...marks.map(m => days(m.f) + 12)));
@@ -530,7 +533,7 @@ function vSemana() {
   const dias = [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() + i); return x; });
   const agenda = el('div', { className: 'week' }, ...dias.map(x => {
     const f = iso(x), dow = x.getDay() || 7;
-    const ev = [...UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f === f && !st.tasks['ent:' + e.i]).map(e => ({ c: 'urg', t: 'Entrega: ' + e.t, s: asigName(e.asig) })),
+    const ev = [...UNIR.entregas.map((e, i) => ({ ...e, i })).filter(e => e.f === f && !st.tasks[kEnt(e)]).map(e => ({ c: 'urg', t: 'Entrega: ' + e.t, s: asigName(e.asig) })),
       ...(UNIR.clasesFechadas?.length ? UNIR.clasesFechadas.filter(c => c.f === f) : UNIR.clases.filter(c => c.dow === dow)).map(c => ({ c: 'cls', t: `${c.h} ${asigName(c.asig)}` })),
       ...(UNIR.eventos || []).filter(e => e.f === f).map(e => ({ c: 'urg', t: `${e.h} ${e.t}` })),
       ...(UNIR.tests || []).filter(x => x.f === f).map(x => ({ c: 'hito', t: `Test T${x.tema} ${asigName(x.asig)}` })),
@@ -614,7 +617,7 @@ function vUnir() {
     gs.total ? el('p', { className: 'nota', textContent: (syncFecha ? `Última lectura del Campus Online: ${syncFecha}. ` : '') + 'Despliega cada asignatura abajo para ver qué clases te faltan y marcarlas al terminarlas.' }) : null,
     el('h2', { textContent: 'Entregas pendientes' }),
     prox.length ? null : el('p', { className: 'empty', textContent: 'No hay entregas pendientes. Llegan desde el perfil privado al sincronizar.' }),
-    ...prox.map(e => taskRow({ k: 'ent:' + e.i, perm: true, area: 'UNIR', urg: days(e.f) <= 3, t: e.t, sub: `${asigName(e.asig)} · ${e.f} (${days(e.f)} días)` })),
+    ...prox.map(e => taskRow({ k: kEnt(e), perm: true, area: 'UNIR', urg: days(e.f) <= 3, t: e.t, sub: `${asigName(e.asig)} · ${e.f} (${days(e.f)} días)` })),
     el('h2', { textContent: 'Repaso por temas' }), el('p', { className: 'nota', textContent: 'Pulsa un tema para anotar un repaso hoy. El color se intensifica con cada ronda.' }),
     el('div', { className: 'legend' }, ...[['r0', 'Sin repasar'], ['r1', '1 repaso'], ['r2', '2 repasos'], ['r3', '3 o más'], ['def', 'Apuntes definitivos'], ['int', 'Material interactivo']].map(([c, l]) => el('span', {}, el('i', { className: 'sw tema ' + c, 'aria-hidden': 'true' }), l))),
     ...UNIR.asignaturas.map(a => {
@@ -657,7 +660,7 @@ function vUnir() {
     }),
     el('h2', { textContent: 'Hitos' }),
     UNIR.hitos.length ? null : el('p', { className: 'empty', textContent: 'Sin hitos registrados. Se añaden en el perfil privado.' }),
-    ...UNIR.hitos.map((h, i) => taskRow({ k: 'hito:' + i, perm: true, t: h.t, sub: h.f })),
+    ...UNIR.hitos.map(h => taskRow({ k: kHito(h), perm: true, t: h.t, sub: h.f })),
   ];
 }
 

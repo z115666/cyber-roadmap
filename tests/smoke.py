@@ -52,6 +52,14 @@ try:
             assert "1 de 2" in pg.locator(".panel").inner_text(), "el panel no cuenta los pasos"
             pg.keyboard.press("Escape"); pg.keyboard.press("Control+k"); pg.keyboard.type("Idea de prueba"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
             assert pg.locator(".entrada", has_text="Idea de prueba").count() == 1, "la captura rápida no llega a la bandeja"
+            # Una entrega marcada sigue marcada aunque el robot reordene la lista, y no arrastra a otra
+            guardadas = list(remoto["perfil"]["unir"]["entregas"])
+            pg.evaluate("s => { const k = 'cyberRoadmap.v1', x = JSON.parse(localStorage.getItem(k)); x.tasks = { 'ent:apt-entrega-de-prueba': true, 'ent:0': true }; localStorage.setItem(k, JSON.stringify(x)); }", None)
+            remoto["perfil"]["unir"]["entregas"] = [{"f": hoy, "h": "23:59", "asig": "arq", "t": "Entrega nueva"}] + guardadas
+            pg.goto(BASE + "#unir"); pg.reload(); pg.wait_for_timeout(1200)
+            assert pg.locator("label.task", has_text="Entrega de prueba").locator("input").is_checked(), "se pierde la entrega marcada"
+            assert not pg.locator("label.task", has_text="Entrega nueva").locator("input").is_checked(), "se marca una entrega que no es"
+            remoto["perfil"]["unir"]["entregas"] = guardadas
             pg.goto(BASE + "#tai"); pg.reload(); pg.wait_for_timeout(900)
             assert pg.locator(".kpi b").first.inner_text().startswith("1/"), "no se lee el progreso de TAI Campus"
             ctx.close()
