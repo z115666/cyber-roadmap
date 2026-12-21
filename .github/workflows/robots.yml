@@ -1,0 +1,45 @@
+# Robots de datos: corren en el repo PÚBLICO (minutos de Actions gratis e ilimitados) pero leen y
+# escriben solo en el repo PRIVADO de datos. Los logs no muestran datos (solo recuentos) y los
+# secretos nunca se exponen a forks ni PRs.
+name: Robots (UNIR + BOE)
+on:
+  schedule:
+    - cron: "7 6,14 * * *"     # UNIR: 07:07 y 15:07 Madrid
+    - cron: "17 7 * * 1-6"     # BOE: 08:17 de lunes a sábado
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: data-json, cancel-in-progress: false }
+jobs:
+  sync:
+    if: github.repository == 'z115666/cyber-roadmap'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar secreto
+        run: test -n "$DATA_TOKEN" || { echo "Falta el secreto DATA_TOKEN; nada que hacer."; exit 0; }
+      - uses: actions/checkout@v4
+        if: env.DATA_TOKEN != ''
+        with: { repository: z115666/cyber-roadmap-data, token: "${{ secrets.DATA_TOKEN }}", path: data }
+      - uses: actions/setup-python@v5
+        if: env.DATA_TOKEN != ''
+        with: { python-version: "3.12" }
+      - name: UNIR (iCal)
+        if: env.DATA_TOKEN != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 6,14 * * *')
+        working-directory: data
+        env: { UNIR_ICS_URL: "${{ secrets.UNIR_ICS_URL }}" }
+        run: python ../scripts/unir_ics.py
+      - name: BOE
+        if: env.DATA_TOKEN != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 7 * * 1-6')
+        working-directory: data
+        run: python ../scripts/boe_watch.py
+      - name: Guardar en el repo privado
+        if: env.DATA_TOKEN != ''
+        working-directory: data
+        run: |
+          git config user.name "cyber-roadmap-bot"; git config user.email "bot@users.noreply.github.com"
+          git add data.json
+          for i in 1 2 3; do git diff --cached --quiet && break; git commit -qm "Robots: $(date -u +%F)" && git pull --rebase -q && git push -q && break; sleep 5; done

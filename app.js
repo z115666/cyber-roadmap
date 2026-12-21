@@ -240,7 +240,8 @@ function vProyectos() {
     const per = periodo(h.per), n = st.hab[per]?.[h.id] || 0, okH = n >= h.meta;
     const plus = el('button', { className: 'tb', textContent: '+1' }); plus.onclick = () => { st.hab[per] ||= {}; st.hab[per][h.id] = n + 1; save(); if (n + 1 === h.meta) toast('Hábito cumplido 🔥'); render(); };
     const minus = el('button', { className: 'tb', textContent: '−' }); minus.onclick = () => { if (!n) return; st.hab[per][h.id] = n - 1; save(); render(); };
-    return el('div', { className: 'habit' + (okH ? ' ok' : '') }, el('b', { textContent: `${n}/${h.meta}` }), el('span', { className: 'grow', textContent: `${h.t} · por ${h.per}` }), minus, plus);
+    const lbl = el('span', { className: 'grow' }, h.url ? el('a', { href: /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(h.url) || safeUrl(h.url) ? h.url : '#', target: '_blank', rel: 'noopener noreferrer', textContent: h.t }) : h.t, ` · por ${h.per}`, h.nota ? el('small', { className: 'hn', textContent: h.nota }) : null);
+    return el('div', { className: 'habit' + (okH ? ' ok' : '') }, el('b', { textContent: `${n}/${h.meta}` }), lbl, minus, plus);
   })));
   // Tablero por estado
   out.push(el('h2', { textContent: 'Tablero' }));
