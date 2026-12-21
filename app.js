@@ -230,39 +230,85 @@ function proyectoDelDia() {
   if (!p) return null;
   return { k: 'proy:' + p.id, area: 'Proyectos', t: `🚀 ${p.t}: ${p.next || 'define la siguiente acción'}`, sub: 'Foco del día · 1 pomodoro como mínimo' };
 }
+const TIPO = { obra: ['✍️', '#d97757'], app: ['🧩', '#4f8ff7'], lab: ['🧪', '#9b7cf6'], canal: ['🎬', '#e5534b'], util: ['🔧', '#6b7280'] };
+const DIAS = [['L', 1, 'Escritura'], ['M', 2, 'Nightcore'], ['X', 3, 'Laboratorio'], ['J', 4, 'Escritura'], ['V', 5, 'Resto'], ['S', 6, 'Canal'], ['D', 0, 'Revisión']];
+const bkDone = p => { const bk = p.backlog || [], d = st.proy[p.id]?.bk || {}; return { n: bk.length, ok: bk.filter((_, i) => d[i]).length }; };
+let abierto = null;
+function ringSvg(pct, size = 44, col = 'var(--ac)') {
+  const r = (size - 6) / 2, c = 2 * Math.PI * r, s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', `0 0 ${size} ${size}`); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('class', 'pring'); s.setAttribute('aria-hidden', 'true');
+  const mk = (stroke, dash) => { const n = document.createElementNS(SVGNS, 'circle'); Object.entries({ cx: size / 2, cy: size / 2, r, fill: 'none', stroke, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': dash, transform: `rotate(-90 ${size / 2} ${size / 2})` }).forEach(([k, v]) => n.setAttribute(k, v)); return n; };
+  s.append(mk('var(--line)', `${c} ${c}`), mk(col, `${c * Math.min(1, pct)} ${c}`)); return s;
+}
 function vProyectos() {
-  const all = PROY.map(pState), act = all.filter(p => p.estado === 'activo');
-  const out = [];
   if (!PROY.length) return [el('div', { className: 'mode normal', textContent: 'Conecta la sincronización privada para cargar tus proyectos.' })];
-  out.push(el('div', { className: 'mode ' + (act.length > PWIP + 5 ? 'tai' : 'normal'), textContent: `Temporada hasta el 28-feb: núcleo UNIR + TAI. Proyectos activos: ${act.length}. Regla: cada proyecto con UNA siguiente acción concreta; revisión el domingo.` }));
-  // Hábitos de las áreas
+  const all = PROY.map(pState), act = all.filter(p => p.estado === 'activo'), hoyD = new Date().getDay();
+  const out = [];
+  // Cabecera: resumen + franja semanal
+  const tot = all.filter(p => p.backlog?.length).reduce((s2, p) => { const b = bkDone(p); return [s2[0] + b.ok, s2[1] + b.n]; }, [0, 0]);
+  out.push(el('section', { className: 'phead' },
+    el('div', { className: 'pstat' }, ringSvg(tot[1] ? tot[0] / tot[1] : 0, 64), el('div', {}, el('b', { textContent: `${tot[0]}/${tot[1]}` }), el('small', { textContent: 'pasos de backlog hechos' }))),
+    el('div', { className: 'pstat' }, el('b', { className: 'big', textContent: act.length }), el('small', { textContent: `activos · límite recomendado 3` })),
+    el('div', { className: 'week7' }, ...DIAS.map(([l, d, t]) => el('div', { className: 'wd' + (d === hoyD ? ' now' : ''), title: t }, el('b', { textContent: l }), el('small', { textContent: t }))))));
+  if (act.length > 3) out.push(el('div', { className: 'mode tai', textContent: `Tienes ${act.length} proyectos activos. Arrastra a «Secundario» los que no toquen esta temporada.` }));
+  // Hábitos con anillos
   out.push(el('h2', { textContent: 'Áreas · hábitos' }), el('div', { className: 'habits' }, ...HAB.map(h => {
-    const per = periodo(h.per), n = st.hab[per]?.[h.id] || 0, okH = n >= h.meta;
-    const plus = el('button', { className: 'tb', textContent: '+1' }); plus.onclick = () => { st.hab[per] ||= {}; st.hab[per][h.id] = n + 1; save(); if (n + 1 === h.meta) toast('Hábito cumplido 🔥'); render(); };
-    const minus = el('button', { className: 'tb', textContent: '−' }); minus.onclick = () => { if (!n) return; st.hab[per][h.id] = n - 1; save(); render(); };
-    const lbl = el('span', { className: 'grow' }, h.url ? el('a', { href: /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(h.url) || safeUrl(h.url) ? h.url : '#', target: '_blank', rel: 'noopener noreferrer', textContent: h.t }) : h.t, ` · por ${h.per}`, h.nota ? el('small', { className: 'hn', textContent: h.nota }) : null);
-    return el('div', { className: 'habit' + (okH ? ' ok' : '') }, el('b', { textContent: `${n}/${h.meta}` }), lbl, minus, plus);
+    const per = periodo(h.per), n = st.hab[per]?.[h.id] || 0;
+    const plus = el('button', { className: 'tb', textContent: '+1', 'aria-label': 'Sumar ' + h.t }); plus.onclick = () => { st.hab[per] ||= {}; st.hab[per][h.id] = n + 1; save(); if (n + 1 === h.meta) toast('Hábito cumplido 🔥'); render(); };
+    const minus = el('button', { className: 'tb', textContent: '−', 'aria-label': 'Restar ' + h.t }); minus.onclick = () => { if (!n) return; st.hab[per][h.id] = n - 1; save(); render(); };
+    const lbl = el('span', { className: 'grow' }, h.url ? el('a', { href: /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(h.url) || safeUrl(h.url) ? h.url : '#', target: '_blank', rel: 'noopener noreferrer', textContent: h.t }) : h.t, el('small', { className: 'hn', textContent: `${n}/${h.meta} este ${h.per}` }), h.nota ? el('small', { className: 'hn', textContent: h.nota }) : null);
+    return el('div', { className: 'habit' + (n >= h.meta ? ' ok' : '') }, el('div', { className: 'hring' }, ringSvg(n / h.meta, 40, n >= h.meta ? 'var(--ok)' : 'var(--ac)')), lbl, minus, plus);
   })));
-  // Tablero por estado
-  out.push(el('h2', { textContent: 'Tablero' }));
+  // Kanban con arrastrar y soltar
+  out.push(el('h2', { textContent: 'Tablero' }), el('p', { className: 'nota', textContent: 'Arrastra las tarjetas entre columnas · pulsa una tarjeta para ver su detalle y marcar el backlog' }));
+  const board = el('div', { className: 'kboard' });
   for (const [e, l] of PEST) {
-    const ps = all.filter(p => p.estado === e).sort((x, y) => (x.prio || 9) - (y.prio || 9)); if (!ps.length) continue;
-    out.push(el('div', { className: 'pcol' }, el('div', { className: 'colh', textContent: `${l} · ${ps.length}` }), el('div', { className: 'pgrid' }, ...ps.map(pCard))));
+    const ps = all.filter(p => p.estado === e).sort((x, y) => (x.prio || 9) - (y.prio || 9));
+    const col = el('div', { className: 'kcol k-' + e }, el('div', { className: 'kh' }, el('span', { textContent: l }), el('em', { textContent: ps.length })), ...ps.map(pCard));
+    col.addEventListener('dragover', ev => { ev.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', () => col.classList.remove('over'));
+    col.addEventListener('drop', ev => { ev.preventDefault(); col.classList.remove('over'); const id = ev.dataTransfer.getData('text/plain'); if (PROY.some(p => p.id === id)) { setP(id, { estado: e }); toast('Movido a ' + l.replace(/^\S+\s/, '')); } });
+    board.append(col);
   }
+  out.push(board);
+  if (abierto) { const p = all.find(x => x.id === abierto); if (p) out.push(pDrawer(p)); }
   out.push(el('h2', { textContent: '✍️ Taller de escritura' }), taller());
   return out;
 }
 function pCard(p) {
+  const [ic, colr] = TIPO[p.tipo] || TIPO.util, b = bkDone(p), d = p.fecha ? days(p.fecha) : null;
+  const c = el('article', { className: 'kcard', draggable: true, tabIndex: 0, 'aria-label': p.t });
+  c.style.setProperty('--tc', colr);
+  c.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', p.id); c.classList.add('drag'); });
+  c.addEventListener('dragend', () => c.classList.remove('drag'));
+  const open = () => { abierto = p.id; render(); setTimeout(() => document.querySelector('.drawer')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); };
+  c.onclick = ev => { if (ev.target.closest('button,a,input,select')) return; open(); };
+  c.onkeydown = ev => { if (ev.key === 'Enter') open(); };
+  const done = el('button', { className: 'tb mini', textContent: '✓', title: 'Acción hecha: escribe la siguiente' }); done.onclick = () => { setDone('pa:' + p.id + ':' + (p.next || ''), true); toast('¡Hecho! Define la siguiente acción'); abierto = p.id; setP(p.id, { next: '' }); };
+  c.append(...[el('div', { className: 'kt' }, el('span', { className: 'kic', textContent: ic }), el('b', { textContent: p.t }), (p.prio && p.estado === 'activo' && p.prio <= 2) ? el('span', { className: 'pill hot', textContent: 'Prioridad' }) : null),
+    p.next ? el('div', { className: 'knext' }, el('span', { textContent: '➜ ' + p.next }), done) : el('div', { className: 'knext empty', textContent: '+ Define la siguiente acción' }),
+    b.n ? el('div', { className: 'kprog' }, el('div', { className: 'bar grow' }, el('i', { style: `width:${b.ok / b.n * 100}%` })), el('small', { textContent: `${b.ok}/${b.n}` })) : null,
+    d !== null ? el('small', { className: 'kdate' + (d <= 14 ? ' soon' : ''), textContent: `📅 ${d} días` }) : null].filter(Boolean));
+  return c;
+}
+function pDrawer(p) {
+  const [ic, colr] = TIPO[p.tipo] || TIPO.util, b = bkDone(p);
+  const close = el('button', { className: 'tb', textContent: '✕', 'aria-label': 'Cerrar' }); close.onclick = () => { abierto = null; render(); };
   const sel = el('select', { 'aria-label': 'Estado' }, PEST.map(([v, l]) => el('option', { value: v, textContent: l, selected: v === p.estado }))); sel.onchange = () => setP(p.id, { estado: sel.value });
   const nx = el('input', { type: 'text', value: p.next || '', placeholder: 'Siguiente acción concreta…', maxLength: 160, className: 'grow' }); nx.onchange = () => setP(p.id, { next: nx.value.slice(0, 160) });
-  const done = el('button', { className: 'tb', textContent: '✓', title: 'Acción hecha: escribe la siguiente' }); done.onclick = () => { setDone('pa:' + p.id + ':' + (p.next || ''), true); toast('¡Hecho! Define la siguiente acción'); setP(p.id, { next: '' }); };
-  const d = p.fecha ? days(p.fecha) : null;
-  return el('div', { className: 'pcard ' + p.estado }, el('div', { className: 'row' }, el('b', { className: 'grow' }, p.url ? link(p.url, p.t) : p.t), sel),
-    p.obj ? el('small', { textContent: '🎯 ' + p.obj }) : null,
-    p.tiene ? el('small', { textContent: '✔ Tiene: ' + p.tiene }) : null, d !== null ? el('small', { textContent: `📅 ${p.fecha} (${d} días)` }) : null,
-    el('div', { className: 'row' }, el('small', { textContent: '➜' }), nx, done),
-    Array.isArray(p.backlog) && p.backlog.length ? el('details', {}, el('summary', { textContent: `Backlog (${p.backlog.length})` }), el('ul', { className: 'bl' }, ...p.backlog.map(x => el('li', { textContent: x })))) : null,
-    Array.isArray(p.obras) ? el('small', { textContent: 'Obras: ' + p.obras.join(' · ') }) : null);
+  const bkL = (p.backlog || []).map((x, i) => { const cb = el('input', { type: 'checkbox', checked: !!st.proy[p.id]?.bk?.[i] });
+    cb.onchange = () => { const bk = { ...(st.proy[p.id]?.bk || {}) }; if (cb.checked) bk[i] = true; else delete bk[i]; setP(p.id, { bk }); if (cb.checked) toast('Paso completado ✨'); };
+    return el('label', { className: 'bkitem' + (cb.checked ? ' ok' : '') }, cb, el('span', { textContent: x })); });
+  const nota = el('textarea', { value: st.proy[p.id]?.nota || '', placeholder: 'Notas del proyecto…', rows: 3, maxLength: 2000 }); nota.onchange = () => setP(p.id, { nota: nota.value.slice(0, 2000) });
+  const d = el('section', { className: 'drawer' });
+  d.style.setProperty('--tc', colr);
+  d.append(...[el('div', { className: 'row' }, el('span', { className: 'kic big', textContent: ic }), el('h3', { className: 'grow' }, p.url ? link(p.url, p.t) : p.t), sel, close),
+    p.obj ? el('p', {}, el('b', { textContent: '🎯 Objetivo: ' }), p.obj) : null,
+    p.tiene ? el('p', {}, el('b', { textContent: '✔ Ya tiene: ' }), p.tiene) : null,
+    el('div', { className: 'row' }, el('b', { textContent: '➜' }), nx),
+    bkL.length ? el('div', {}, el('div', { className: 'row' }, el('b', { textContent: `Backlog · ${b.ok}/${b.n}` }), el('div', { className: 'bar grow' }, el('i', { style: `width:${b.ok / b.n * 100}%` }))), el('div', { className: 'bklist' }, ...bkL)) : null,
+    Array.isArray(p.obras) ? el('p', {}, el('b', { textContent: 'Obras: ' }), p.obras.join(' · ')) : null,
+    nota].filter(Boolean));
+  return d;
 }
 // Taller: palabras por día, bandeja de ideas y fichas de personajes por obra (estilo «biblia» de la historia)
 function taller() {
