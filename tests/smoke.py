@@ -8,7 +8,7 @@ time.sleep(1.5)
 hoy = dt.date.today().isoformat()
 remoto = {"perfil": {"unir": {"entregas": [{"f": hoy, "h": "23:59", "asig": "apt", "t": "Entrega de prueba"}],
           "clasesFechadas": [{"f": hoy, "h": "17:00–18:00", "asig": "arq"}], "tests": [], "eventos": [], "temas": {"apt": 10}},
-          "notas": {}, "tareas": [], "proyectos": [{"id": "escritos", "t": "Escritos", "estado": "activo", "prio": 1, "next": "Escribir", "obras": ["Obra A"]}], "habitos": [{"id": "h1", "t": "Hábito", "meta": 1, "per": "semana"}], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
+          "notas": {}, "tareas": [], "proyectos": [{"id": "escritos", "t": "Escritos", "estado": "activo", "prio": 1, "next": "Escribir", "obras": ["Obra A"], "backlog": ["Paso uno", "Paso dos"]}], "habitos": [{"id": "h1", "t": "Hábito", "meta": 1, "per": "semana"}], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
           "estado": None}
 st = {"sha": "s0", "conflict": True, "puts": 0}
 def api(route, req):
@@ -40,6 +40,18 @@ try:
             assert "Entrega de prueba" in pg.content(), "no se aplican las entregas privadas"
             pg.locator("label.task input").first.click(); pg.wait_for_timeout(3500)
             assert "Sincronizado" in pg.locator("#sync").inner_text(), "la sincronización no termina tras el 409"
+            assert "null" not in pg.locator("#view").inner_text(), "se imprime un null en Hoy"
+            # Proyectos: arrastrar entre columnas, panel de detalle, bandeja y buscador
+            pg.goto(BASE + "#proy"); pg.reload(); pg.wait_for_timeout(1200)
+            if vp["width"] > 700:
+                a = pg.locator('[data-id="escritos"]').bounding_box(); z = pg.locator('.klist[data-e="secundario"]').bounding_box()
+                pg.mouse.move(a["x"] + 60, a["y"] + a["height"] - 6); pg.mouse.down(); pg.mouse.move(a["x"] + 80, a["y"] + a["height"], steps=4)
+                pg.mouse.move(z["x"] + 90, z["y"] + 30, steps=15); pg.wait_for_timeout(300); pg.mouse.up(); pg.wait_for_timeout(700)
+                assert pg.locator('.klist[data-e="secundario"] [data-id="escritos"]').count() == 1, "el arrastre no mueve la tarjeta"
+            pg.locator('[data-id="escritos"] .kt').click(); pg.locator(".panel label.task input").first.click(); pg.wait_for_timeout(300)
+            assert "1 de 2" in pg.locator(".panel").inner_text(), "el panel no cuenta los pasos"
+            pg.keyboard.press("Escape"); pg.keyboard.press("Control+k"); pg.keyboard.type("Idea de prueba"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+            assert pg.locator(".entrada", has_text="Idea de prueba").count() == 1, "la captura rápida no llega a la bandeja"
             pg.goto(BASE + "#tai"); pg.reload(); pg.wait_for_timeout(900)
             assert pg.locator(".kpi b").first.inner_text().startswith("1/"), "no se lee el progreso de TAI Campus"
             ctx.close()

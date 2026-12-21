@@ -17,7 +17,7 @@ remoto = {"perfil": {"unir": {"entregas": [{"f": f(2), "h": "23:59", "asig": "ap
           "eventos": [], "hitos": [{"f": f(40), "t": "Hito de prueba"}], "temas": {},
           "grabacionesAt": "2026-12-17T15:38:00+01:00",
           "grabaciones": {"apt": {"url": "https://campusonline.unir.net/", "items": [{"id": "apt-1", "f": f(-3), "h": "19:00", "t": "Clase de prueba", "dur": 60, "vista": False, "quedan": 40}]}}},
-          "notas": {}, "tareas": [], "avisos": [{"id": "T", "f": f(0), "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
+          "notas": {}, "tareas": [], "proyectos": [{"id": "p1", "t": "Proyecto", "tipo": "app", "estado": "activo", "prio": 1, "next": "Paso", "backlog": ["Uno", "Dos"]}, {"id": "escritos", "t": "Escritos", "tipo": "obra", "estado": "pausa", "obras": ["Obra A"]}], "habitos": [{"id": "h1", "t": "Hábito", "meta": 2, "per": "semana"}], "avisos": [{"id": "T", "f": f(0), "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
           "estado": None}
 
 def api(route, req):
@@ -41,7 +41,7 @@ try:
             pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST');
                            localStorage.setItem('tai_temario_check', JSON.stringify({'I-1': Date.now()}));
                            localStorage.setItem('tai_hist', JSON.stringify([{tit:'t', fecha: Date.now(), nota: 80}]));""")
-            for v in ["hoy", "semana", "unir", "tai", "ruta", "cv"]:
+            for v in ["hoy", "semana", "unir", "tai", "ruta", "proy", "cv"]:
                 pg.goto(BASE + "#" + v); pg.reload(); pg.wait_for_timeout(900)
                 pg.evaluate(axe_src)  # evaluate no pasa por la CSP de la página
                 res = pg.evaluate("tags => axe.run(document, { runOnly: { type: 'tag', values: tags } })", TAGS)
@@ -56,4 +56,4 @@ finally:
     srv.terminate()
 if fallos:
     print("\n".join(fallos)); sys.exit(f"❌ axe: {len(fallos)} violaciones graves o críticas")
-print(f"✅ axe: 0 violaciones graves o críticas en 12 pantallas ({avisos} avisos menores)")
+print(f"✅ axe: 0 violaciones graves o críticas en {2 * 7} pantallas ({avisos} avisos menores)")

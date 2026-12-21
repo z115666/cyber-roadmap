@@ -20,7 +20,7 @@ PWA para centralizar mi formación en ciberseguridad: **Grado (UNIR)**, **oposic
 - Ningún dato personal en el repositorio público (principio de abstracción / OPSEC).
 - CSP estricta (`connect-src` limitado a `api.github.com`), DOM sin `innerHTML`, solo enlaces `https:`.
 - Fusión sin pérdidas entre dispositivos (uniones y máximos) y reintento automático ante conflictos de escritura.
-- Cada versión del service worker invalida la caché. El historial de git permite volver a cualquier versión.
+- El service worker pide siempre la última versión y usa la caché solo sin conexión; la versión publicada se ve en el pie. El historial de git permite volver a cualquier versión.
 
 ## Calidad de diseño y accesibilidad (CI)
 Cada push a `main` y cada PR pasan, en `.github/workflows/ci.yml`:

@@ -19,3 +19,10 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [ ] **IA local con Ollama** (solo en tu PC): preguntas del tema del día, corrección y explicación de fallos; nada sale del equipo.
 - [ ] Página pública de credenciales (Credly, Microsoft Learn, AENOR) para el CV.
 - [ ] Tests unitarios del motor del plan y de la fusión de datos.
+
+## v3.0.0 (21-dic-2026)
+- [x] Tableros con SortableJS 1.15.7 (MIT, alojado en `vendor/`): arrastrar en móvil y ordenar, también en Certificaciones
+- [x] Panel lateral, modo foco a pantalla completa, buscador y captura con Ctrl+K, bandeja GTD
+- [x] Gráficos SVG propios con lectura interactiva (tiempo por área, notas del TAI)
+- [x] Service worker (primero la red) y versión visible en el pie
+- [ ] Flashcards con ts-fsrs (sprint 2)
