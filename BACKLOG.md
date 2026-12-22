@@ -25,7 +25,7 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [x] Panel lateral, modo foco a pantalla completa, buscador y captura con Ctrl+K, bandeja GTD
 - [x] Gráficos SVG propios con lectura interactiva (tiempo por área, notas del TAI)
 - [x] Service worker (primero la red) y versión visible en el pie
-- [ ] Flashcards con ts-fsrs (sprint 2)
+- [x] Flashcards con ts-fsrs (v3.5.0)
 
 ## v3.1.0 (21-dic-2026)
 - [x] Ruta de seguridad en IA: OWASP 2026, HTB COAE, OSAI, SC-500 (AZ-500 retirado), ISO 42001 Auditor Líder
@@ -41,3 +41,8 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [x] Tareas y notas sin el recorte de 200 caracteres; una lista pegada crea un paso por línea
 - [x] Prompt por tarea y envío a Claude (`claude.ai/new?q=` o la app de escritorio)
 - [x] Robot `scripts/pendientes.py`: lee las casillas abiertas de la hoja de ruta de cada proyecto; el mismo guion sirve para volcar tareas desde otras conversaciones
+
+## v3.5.0 (22-dic-2026)
+- [x] Tarjetas de repaso con FSRS (ts-fsrs 6.0.1, MIT, alojado en `vendor/`): contenido solo en el repositorio privado, sin conexión y con progreso sincronizado
+- [x] Enlace desde el repaso de Hoy al mazo de cada tema; máximo de 15 nuevas al día
+- [ ] Tarjetas del Tema 2 en adelante, según lleguen los apuntes definitivos

@@ -1,15 +1,16 @@
 import { DATA_VERSION, ITEMS, TASKS, PROJECTS, UNIR, TAI, TAI_TEMAS } from './data.js';
 import { PIELES, escena } from './hoy.js';
 import { anillo, columnas, linea } from './graficos.js';
-import { getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEFAULT_REPO } from './sync.js';
+import { crearTarjetas } from './tarjetas.js';
+import { pullTarjetas, getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEFAULT_REPO } from './sync.js';
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.4.0';
+const VERSION = '3.5.0';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
-const blank = () => ({ v: DATA_VERSION, items: {}, tasks: {}, unir: {}, tai: { temas: {}, tests: [] }, log: {}, mins: {}, timer: null, cfg: {}, taiCampus: null, hansei: {}, proy: {}, hab: {}, escr: {}, inbox: {}, sellos: {}, foto: null });
+const blank = () => ({ v: DATA_VERSION, items: {}, tasks: {}, unir: {}, tai: { temas: {}, tests: [] }, log: {}, mins: {}, timer: null, cfg: {}, taiCampus: null, hansei: {}, proy: {}, hab: {}, escr: {}, inbox: {}, sellos: {}, foto: null, fc: {} });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...blank(), ...s, tai: { ...blank().tai, ...(s.tai || {}) }, v: DATA_VERSION }; }
   catch { return blank(); }
@@ -47,6 +48,7 @@ function merge(a, b) {
   o.escr = { ...(b.escr || {}) }; for (const [ob, v] of Object.entries(a.escr || {})) { const x = o.escr[ob] || {}; o.escr[ob] = { pal: { ...(x.pal || {}), ...(v.pal || {}) }, ideas: uniq([...(x.ideas || []), ...(v.ideas || [])].map(JSON.stringify)).map(JSON.parse), pj: uniq([...(x.pj || []), ...(v.pj || [])].map(JSON.stringify)).map(JSON.parse) }; }
   o.inbox = { ...(b.inbox || {}) }; for (const [k, v] of Object.entries(a.inbox || {})) o.inbox[k] = { ...(o.inbox[k] || {}), ...v, ...(v.h || o.inbox[k]?.h ? { h: true } : {}) };
   o.sellos = { ...(b.sellos || {}) }; for (const [d, v] of Object.entries(a.sellos || {})) if (!o.sellos[d] || v.f >= o.sellos[d].f) o.sellos[d] = v;
+  o.fc = { ...(b.fc || {}) }; for (const [k, v] of Object.entries(a.fc || {})) if (!o.fc[k] || (v[6] || '') >= (o.fc[k][6] || '')) o.fc[k] = v;
   o.foto = (b.foto?.f || '') > (a.foto?.f || '') ? b.foto : a.foto || null;
   const ca = a.taiCampus, cb = b.taiCampus;
   if (ca || cb) o.taiCampus = { ...(cb || {}), ...(ca || {}), check: { ...(cb?.check || {}), ...(ca?.check || {}) }, hist: uniq([...(cb?.hist || []), ...(ca?.hist || [])].map(JSON.stringify)).map(JSON.parse).sort((x, y) => x.f < y.f ? -1 : 1).slice(-120) };
@@ -68,6 +70,12 @@ function applyPerfil(p) {
   if (p.pendientes && typeof p.pendientes === 'object') PEND = p.pendientes;
   if (Array.isArray(p.habitos)) HAB.splice(0, HAB.length, ...p.habitos);
 }
+const TJ = 'cyberRoadmap.tarjetas';
+async function cargaTarjetas(v) { // copia local para repasar sin conexión; solo se descarga si cambia la versión
+  let loc = null; try { loc = JSON.parse(localStorage.getItem(TJ)); } catch { /* sin copia */ }
+  if (loc && !FC.total()) FC.carga(loc.j); if (!v || loc?.v === v) return;
+  try { const j = await pullTarjetas(); if (FC.carga(j)) localStorage.setItem(TJ, JSON.stringify({ v, j })); } catch (e) { console.warn('tarjetas', e.message); }
+}
 async function connect() {
   if (!getToken()) return setSync('off');
   setSync('pendiente');
@@ -76,7 +84,7 @@ async function connect() {
     perfil = r.data?.perfil || { unir: {}, notas: {}, tareas: [] };
     applyPerfil(perfil);
     if (r.data?.estado) st = merge(st, r.data.estado);
-    absorbTai(); saveLocal(); render(); await doPush();
+    await cargaTarjetas(perfil.tarjetasV); absorbTai(); saveLocal(); render(); await doPush();
   } catch (e) { console.warn('sync', e.message); setSync('error'); }
 }
 // Progreso de TAI Campus (mismo origen): se une al de otros dispositivos ya guardado
@@ -90,7 +98,7 @@ const today = () => iso(new Date());
 const days = f => Math.round((new Date(f + 'T00:00') - new Date(today() + 'T00:00')) / 864e5);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.includes('-') ? n.setAttribute(k, v) : (n[k] = v); kids.flat().forEach(k => k != null && k !== false && n.append(k)); return n; };
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
-const link = (u, txt) => { const s = safeUrl(u); return s ? el('a', { href: s, target: '_blank', rel: 'noopener noreferrer', textContent: txt }) : txt; };
+const link = (u, txt) => { if (/^#tarjetas/.test(u || '')) { const a = el('a', { href: u, textContent: txt }), [, m, t] = u.split('/'); a.onclick = ev => { ev.preventDefault(); FC.abrir(m, t ? +t : undefined); }; return a; } const s = safeUrl(u); return s ? el('a', { href: s, target: '_blank', rel: 'noopener noreferrer', textContent: txt }) : txt; };
 // Iconos de trazo (estilo Lucide, ISC) dibujados con createElementNS: sin innerHTML ni recursos externos
 const ICONS = {
   proy: ['M12 3c3 2 5 5 5 9l-2 3H9l-2-3c0-4 2-7 5-9z', 'c12,10,1.6', 'M9 15l-2.5 3.5L9 18M15 15l2.5 3.5L15 18', 'M10.5 19.5h3'],
@@ -176,10 +184,11 @@ function planHoy() {
     const reps = UNIR.asignaturas.filter(a => K <= nTemas(a));
     out.push({ group: true, area: 'UNIR', t: `Repaso UNIR (ronda ${ronda}): te toca el Tema ${K} de todas las asignaturas`,
       sub: m === 'examenes' ? 'Modo exámenes: hazlos todos hoy' : 'Es una cola: lo que no termines hoy sigue mañana',
-      items: reps.map(a => ({ asig: a.id, k: `rep:${a.id}:${K}:${ronda}`, t: `${a.t} · Tema ${K}`, checked: revs(a, K) > r0,
+      items: reps.map(a => ({ asig: a.id, k: `rep:${a.id}:${K}:${ronda}`, t: `${a.t} · Tema ${K}`, ...(FC.hay(a.id, K) ? { url: `#tarjetas/${a.id}/${K}`, sub: `${FC.hay(a.id, K)} tarjetas de este tema` } : {}), checked: revs(a, K) > r0,
         onDone: () => { st.unir[a.id] ||= {}; (st.unir[a.id][K] ||= []).push(today()); },
         onUndo: () => { st.unir[a.id]?.[K]?.pop(); } })) });
   }
+  { const fcs = FC.tarea(); if (fcs) out.push(fcs); }
   // 4. TAI
   const studied = taiStudied(), taiHoy = Object.keys(st.log[today()] || {}).find(k => k.startsWith('tai-tema:')); const nextTai = taiHoy ? +taiHoy.split(':')[1] : (() => { for (let k = 1; k <= TAI.temas; k++) if (!studied.has(k)) return k; return null; })();
   if (m !== 'examenes' && nextTai) out.push({ k: 'tai-tema:' + nextTai, area: 'TAI', t: `TAI: ${taiTit(nextTai)}`, sub: 'Lectura en TAI Campus + audio de NotebookLM', url: TAI.app, onDone: () => { st.tai.temas[nextTai] = today(); }, onUndo: () => { delete st.tai.temas[nextTai]; } });
@@ -231,6 +240,10 @@ const FRASES = ['Hecho', 'Uno menos', 'Así se avanza', 'Sigue así', 'Bien juga
 function toast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 // ───────────── Proyectos (catálogo privado; nada personal en el código público) ─────────────
+const temaActual = () => { const r0 = rondaUnir().ronda - 1; for (let k = 1; k <= 20; k++) if (UNIR.asignaturas.some(a => k <= nTemas(a) && (st.unir[a.id]?.[k] || []).length <= r0)) return rondaUnir().ronda > 1 ? 20 : k; return 20; };
+const FC = crearTarjetas({ el, icon, confetti: () => confetti(), toast: t => toast(t), getEstado: () => st, guardar: () => save(), pinta: () => render(), asigs: () => UNIR.asignaturas, topeTema: temaActual, examen: () => UNIR.examenes.hasta,
+  temaHecho: (a, t) => (st.unir[a]?.[t] || []).at(-1) === today(), anotaTema: (a, t) => { st.unir[a] ||= {}; (st.unir[a][t] ||= []).push(today()); save(); toast('Repaso anotado'); } });
+cargaTarjetas(); // la copia de este equipo, sin esperar a la red
 const PROY = [], HAB = []; let PEND = {};
 const PEST = [['activo', 'Activo'], ['fecha', 'Con fecha'], ['secundario', 'Secundario'], ['pausa', 'Pausa'], ['hecho', 'Hecho']];
 const PWIP = 3; // proyectos personales activos a la vez
@@ -703,6 +716,7 @@ function vUnir() {
   const syncFecha = UNIR.grabacionesAt ? UNIR.grabacionesAt.slice(0, 16).replace('T', ' ') : null;
   return [
     el('div', { className: 'mode normal', textContent: `Exámenes: del ${UNIR.examenes.desde} al ${UNIR.examenes.hasta} (eliges el día y la sede en el campus). Extraordinaria: semana del ${UNIR.examenes.extra}.` }),
+    ...FC.seccion(),
     el('h2', { textContent: 'Clases grabadas (Campus UNIR)' }),
     gs.total ? el('section', { className: 'kpis' },
       card(gs.pendientes, 'Clases por ver'),

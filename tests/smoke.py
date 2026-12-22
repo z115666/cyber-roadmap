@@ -11,9 +11,10 @@ remoto = {"perfil": {"unir": {"entregas": [{"f": hoy, "h": "23:59", "asig": "apt
           "notas": {}, "tareas": [], "proyectos": [{"id": "escritos", "t": "Escritos", "estado": "activo", "prio": 1, "next": "Escribir", "obras": ["Obra A"], "backlog": ["Paso uno", "Paso dos"]}], "pendientes": {"escritos": [{"k": "q1", "t": "Volcada", "o": "chat", "f": hoy}]}, "habitos": [{"id": "h1", "t": "Hábito", "meta": 1, "per": "semana"}], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
           "estado": None}
 st = {"sha": "s0", "conflict": True, "puts": 0}
+MAZO = {"formato": "tarjetas/1", "t": [{"id": f"apt1-{i}", "a": "apt", "t": 1, "q": f"Pregunta {i}", "r": f"Respuesta {i}"} for i in range(3)]}
 def api(route, req):
     if req.method == "GET":
-        c = base64.b64encode(json.dumps(remoto).encode()).decode()
+        c = base64.b64encode(json.dumps(MAZO if "tarjetas.json" in req.url else remoto).encode()).decode()
         return route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": c, "sha": st["sha"], "size": 10}))
     if st["conflict"]:
         st["conflict"] = False; return route.fulfill(status=409, body="{}")
@@ -91,6 +92,19 @@ try:
             pg.goto(BASE + "#unir"); pg.reload(); pg.wait_for_timeout(1200)
             assert pg.locator("label.task", has_text="Entrega de prueba").locator("input").is_checked(), "se pierde la entrega marcada"
             assert not pg.locator("label.task", has_text="Entrega nueva").locator("input").is_checked(), "se marca una entrega que no es"
+            # Tarjetas: descarga, repaso con fallo y acierto, progreso guardado y aviso en Hoy
+            remoto["perfil"]["tarjetasV"] = "v1"; pg.goto(BASE + "#unir"); pg.reload(); pg.wait_for_timeout(1500)
+            pg.get_by_role("button", name="Repasar lo de hoy").click(); assert "Quedan 3" in pg.locator(".mazo").inner_text()
+            pg.locator(".mver").click(); assert "Respuesta 0" in pg.locator(".mazo").inner_text(), "no se ve la respuesta"
+            pg.keyboard.press("1"); pg.wait_for_timeout(100); assert "Quedan 3" in pg.locator(".mazo").inner_text(), "la fallada debe volver en la misma sesión"
+            for _ in range(12):
+                if not pg.locator(".mver").count(): break
+                pg.keyboard.press("Enter"); pg.keyboard.press("4"); pg.wait_for_timeout(60)
+            assert "3 tarjetas repasadas" in pg.locator(".mazo").inner_text() and "Pregunta 0" in pg.locator(".mfin").inner_text(), "el resumen no recoge los fallos"
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+            fc = pg.evaluate("JSON.parse(localStorage.getItem('cyberRoadmap.v1')).fc"); assert len(fc) == 3 and all(v[0] > v[6] for v in fc.values()), "no se guarda el progreso"
+            pg.goto(BASE + "#hoy"); pg.reload(); pg.wait_for_timeout(900); piel("Clásica"); assert pg.locator("label.task", has_text="3 hechas").count() == 1, "Hoy no refleja las tarjetas"
+            remoto["perfil"].pop("tarjetasV")
             remoto["perfil"]["unir"]["entregas"] = guardadas
             pg.goto(BASE + "#tai"); pg.reload(); pg.wait_for_timeout(900)
             assert int(pg.locator(".kpi b").first.inner_text().split("/")[0]) >= 1, "no se lee el progreso de TAI Campus"

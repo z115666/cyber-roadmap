@@ -35,6 +35,13 @@ export async function pull() {
   return { data: JSON.parse(b64dec(j.content)), sha: j.sha };
 }
 
+// Tarjetas de repaso (solo lectura): van aparte para que cada guardado siga siendo pequeño
+export async function pullTarjetas() {
+  const r = await gh(`/repos/${getRepo()}/contents/tarjetas.json`);
+  if (!r.ok) throw new Error('GitHub respondió ' + r.status);
+  return JSON.parse(b64dec((await r.json()).content));
+}
+
 // Devuelve el nuevo sha; lanza {conflict:true} si alguien escribió antes (otro dispositivo)
 export async function push(data, sha) {
   const body = { message: `sync ${new Date().toISOString()}`, content: b64enc(JSON.stringify(data, null, 1)), ...(sha ? { sha } : {}) };

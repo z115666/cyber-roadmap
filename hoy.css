@@ -157,7 +157,7 @@ details.mas summary{cursor:pointer;min-height:48px;display:flex;align-items:cent
 .ba-baza{display:flex;align-items:center;gap:10px;background:#fff;color:#17201d;border-radius:10px;padding:6px 8px 6px 12px;margin-bottom:6px;font-weight:800;font-size:16px;line-height:1.2}
 .ba-baza .grow{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ba-mano{display:flex;justify-content:center;height:112px;padding-top:24px}
-.ba-mano button{flex:0 1 100px;min-width:26px;height:150px;margin:0 -8px;border:2px solid #0c5647;border-radius:12px;background:#fff;color:#17201d;padding:8px;display:flex;flex-direction:column;gap:6px;text-align:left;overflow:hidden;transform:rotate(var(--g)) translateY(var(--y));transition:box-shadow .15s}
+.ba-mano button{flex:0 1 100px;min-width:26px;height:92px;margin:0 -8px;border:2px solid #0c5647;border-bottom:0;border-radius:12px 12px 0 0;background:#fff;color:#17201d;padding:8px;display:flex;flex-direction:column;gap:6px;text-align:left;overflow:hidden;transform:rotate(var(--g)) translateY(var(--y));transition:box-shadow .15s}
 .ba-mano button:hover,.ba-mano button:focus-visible{z-index:1;box-shadow:0 0 0 4px #ffd45c}
 .ba-mano span{font-weight:800;font-size:14px;line-height:1.1;overflow-wrap:break-word}
 .ba :focus-visible,.ln-cab :focus-visible{outline-color:#ffd45c}
