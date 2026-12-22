@@ -1,4 +1,6 @@
-.DS_Store
 *.zip
+.DS_Store
 .lighthouseci/
+__pycache__/
+node_modules
 node_modules/
