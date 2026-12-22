@@ -30,3 +30,8 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 ## v3.1.0 (21-dic-2026)
 - [x] Ruta de seguridad en IA: OWASP 2026, HTB COAE, OSAI, SC-500 (AZ-500 retirado), ISO 42001 Auditor Líder
 - [x] Proyectos programados con fecha «desde»: en Pausa hasta que toca y aviso para activarlos
+
+## v3.3.0 (22-dic-2026)
+- [x] Hoy con cuatro aspectos intercambiables: clásica, la línea (metro), el sello (cuaderno) y la baraja; mismos datos, elección sincronizada
+- [x] Tipografías OFL alojadas en `fonts/`; foto final de la baraja solo en el repositorio privado
+- [x] El cupo del día no cambia al completarlo: el siguiente tema llega mañana

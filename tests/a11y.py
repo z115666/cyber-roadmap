@@ -41,8 +41,12 @@ try:
             pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST');
                            localStorage.setItem('tai_temario_check', JSON.stringify({'I-1': Date.now()}));
                            localStorage.setItem('tai_hist', JSON.stringify([{tit:'t', fecha: Date.now(), nota: 80}]));""")
-            for v in ["hoy", "semana", "unir", "tai", "ruta", "proy", "cv"]:
-                pg.goto(BASE + "#" + v); pg.reload(); pg.wait_for_timeout(900)
+            for v in ["hoy", "linea", "sello", "baraja", "semana", "unir", "tai", "ruta", "proy", "cv"]:
+                piel = {"linea": "La línea", "sello": "El sello", "baraja": "La baraja"}.get(v)
+                pg.goto(BASE + "#" + ("hoy" if piel else v)); pg.reload(); pg.wait_for_timeout(900)
+                pg.evaluate("scrollTo({ top: 0, behavior: 'instant' })")
+                if piel: pg.get_by_role("button", name=piel, exact=True).click(); pg.wait_for_timeout(500)
+                if v == "baraja": pg.evaluate("scrollTo({ top: 1e6, behavior: 'instant' })"); pg.wait_for_timeout(200)  # la barra inferior no debe tapar la mano
                 pg.evaluate(axe_src)  # evaluate no pasa por la CSP de la página
                 res = pg.evaluate("tags => axe.run(document, { runOnly: { type: 'tag', values: tags } })", TAGS)
                 for x in res["violations"]:
@@ -56,4 +60,4 @@ finally:
     srv.terminate()
 if fallos:
     print("\n".join(fallos)); sys.exit(f"❌ axe: {len(fallos)} violaciones graves o críticas")
-print(f"✅ axe: 0 violaciones graves o críticas en {2 * 7} pantallas ({avisos} avisos menores)")
+print(f"✅ axe: 0 violaciones graves o críticas en {2 * 10} pantallas ({avisos} avisos menores)")

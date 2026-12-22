@@ -38,3 +38,6 @@ python tests/smoke.py && python tests/estructura.py && python tests/a11y.py && n
 El repositorio activa el plugin oficial `frontend-design` de Claude Code (`.claude/settings.json`) para que cualquier pantalla nueva siga la misma dirección visual.
 
 > Proyecto personal de portfolio.
+
+## Aspectos de Hoy
+La vista Hoy tiene cuatro aspectos intercambiables (clásica, línea de metro, cuaderno con sello y baraja) en `hoy.js` y `hoy.css`. Todos leen el mismo plan. Tipografías OFL en `fonts/`.

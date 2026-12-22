@@ -41,6 +41,25 @@ try:
             pg.locator("label.task input").first.click(); pg.wait_for_timeout(3500)
             assert "Sincronizado" in pg.locator("#sync").inner_text(), "la sincronización no termina tras el 409"
             assert "null" not in pg.locator("#view").inner_text(), "se imprime un null en Hoy"
+            # Pieles de Hoy: mismos datos en las tres, se recuerda la elegida y cada una marca tareas
+            piel = lambda n: (pg.get_by_role("button", name=n, exact=True).click(), pg.wait_for_timeout(700))
+            piel("La línea"); n0 = pg.locator(".ln-ok.on").count()
+            pg.locator(".ln-ok:not(.on)").first.click(); pg.wait_for_timeout(300)
+            assert pg.locator(".ln-ok.on").count() == n0 + 1, "la línea no marca la parada"
+            antes = pg.locator(".ln-cuando").inner_text(); pg.locator("#tren").focus(); pg.keyboard.press("ArrowRight")
+            assert pg.locator(".ln-cuando").inner_text() != antes, "el tren no se mueve"
+            piel("El sello"); assert pg.locator(".se-t input:checked").count() == n0 + 1, "el sello no ve lo marcado en la línea"
+            pg.locator(".se-boton").click(); pg.wait_for_timeout(700); assert pg.locator(".se-d.hoy .se-m").count() == 1, "el día no se sella"
+            pg.locator(".se-reabrir").click(); pg.wait_for_timeout(300); assert pg.locator(".se-m").count() == 0, "el día no se reabre"
+            piel("La baraja"); assert pg.locator(".ba-baza").count() == n0 + 1, "la baraja no ve lo marcado"
+            u = pg.locator(".ba-cuerpo h3").inner_text(); pg.get_by_role("button", name="Para luego").click(); pg.wait_for_timeout(700)
+            assert pg.locator(".ba-cuerpo h3").inner_text() != u, "«Para luego» no pasa de carta"
+            pg.locator(".ba-carta").scroll_into_view_if_needed(); a = pg.locator(".ba-esq").bounding_box(); pg.mouse.move(a["x"] + 90, a["y"] + 20); pg.mouse.down(); pg.mouse.move(a["x"] + 260, a["y"] + 30, steps=8); pg.mouse.up(); pg.wait_for_timeout(800)
+            assert pg.locator(".ba-baza").count() == n0 + 2, "lanzar la carta a la derecha no la da por hecha"
+            while pg.locator(".ba-b.si:not([disabled])").count(): pg.locator(".ba-b.si").click(); pg.wait_for_timeout(450)
+            assert pg.locator(".ba-final").count() == 1, "la baraja no llega al final del día"
+            pg.reload(); pg.wait_for_timeout(1000); assert pg.locator(".ba-final").count() == 1, "no se recuerda la vista o el día no queda cerrado"
+            piel("Clásica"); assert pg.locator(".ring b").inner_text() == "100%", "la clásica no coincide con la baraja"
             # Proyectos: arrastrar entre columnas, panel de detalle, bandeja y buscador
             pg.goto(BASE + "#proy"); pg.reload(); pg.wait_for_timeout(1200)
             if vp["width"] > 700:
@@ -61,7 +80,7 @@ try:
             assert not pg.locator("label.task", has_text="Entrega nueva").locator("input").is_checked(), "se marca una entrega que no es"
             remoto["perfil"]["unir"]["entregas"] = guardadas
             pg.goto(BASE + "#tai"); pg.reload(); pg.wait_for_timeout(900)
-            assert pg.locator(".kpi b").first.inner_text().startswith("1/"), "no se lee el progreso de TAI Campus"
+            assert int(pg.locator(".kpi b").first.inner_text().split("/")[0]) >= 1, "no se lee el progreso de TAI Campus"
             ctx.close()
         b.close()
 finally:

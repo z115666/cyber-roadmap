@@ -1,14 +1,15 @@
 import { DATA_VERSION, ITEMS, TASKS, PROJECTS, UNIR, TAI, TAI_TEMAS } from './data.js';
+import { PIELES, escena } from './hoy.js';
 import { anillo, columnas, linea } from './graficos.js';
 import { getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEFAULT_REPO } from './sync.js';
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.2.1';
+const VERSION = '3.3.0';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
-const blank = () => ({ v: DATA_VERSION, items: {}, tasks: {}, unir: {}, tai: { temas: {}, tests: [] }, log: {}, mins: {}, timer: null, cfg: {}, taiCampus: null, hansei: {}, proy: {}, hab: {}, escr: {}, inbox: {} });
+const blank = () => ({ v: DATA_VERSION, items: {}, tasks: {}, unir: {}, tai: { temas: {}, tests: [] }, log: {}, mins: {}, timer: null, cfg: {}, taiCampus: null, hansei: {}, proy: {}, hab: {}, escr: {}, inbox: {}, sellos: {}, foto: null });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...blank(), ...s, tai: { ...blank().tai, ...(s.tai || {}) }, v: DATA_VERSION }; }
   catch { return blank(); }
@@ -45,6 +46,8 @@ function merge(a, b) {
   o.hab = { ...(b.hab || {}) }; for (const [p, v] of Object.entries(a.hab || {})) { o.hab[p] ||= {}; for (const [k, n] of Object.entries(v)) o.hab[p][k] = Math.max(o.hab[p][k] || 0, n); }
   o.escr = { ...(b.escr || {}) }; for (const [ob, v] of Object.entries(a.escr || {})) { const x = o.escr[ob] || {}; o.escr[ob] = { pal: { ...(x.pal || {}), ...(v.pal || {}) }, ideas: uniq([...(x.ideas || []), ...(v.ideas || [])].map(JSON.stringify)).map(JSON.parse), pj: uniq([...(x.pj || []), ...(v.pj || [])].map(JSON.stringify)).map(JSON.parse) }; }
   o.inbox = { ...(b.inbox || {}) }; for (const [k, v] of Object.entries(a.inbox || {})) o.inbox[k] = { ...(o.inbox[k] || {}), ...v, ...(v.h || o.inbox[k]?.h ? { h: true } : {}) };
+  o.sellos = { ...(b.sellos || {}) }; for (const [d, v] of Object.entries(a.sellos || {})) if (!o.sellos[d] || v.f >= o.sellos[d].f) o.sellos[d] = v;
+  o.foto = (b.foto?.f || '') > (a.foto?.f || '') ? b.foto : a.foto || null;
   const ca = a.taiCampus, cb = b.taiCampus;
   if (ca || cb) o.taiCampus = { ...(cb || {}), ...(ca || {}), check: { ...(cb?.check || {}), ...(ca?.check || {}) }, hist: uniq([...(cb?.hist || []), ...(ca?.hist || [])].map(JSON.stringify)).map(JSON.parse).sort((x, y) => x.f < y.f ? -1 : 1).slice(-120) };
   return o;
@@ -151,30 +154,33 @@ function planHoy() {
   // 1. Entregas en los próximos 10 días
   UNIR.entregas.forEach((e, i) => {
     const d = days(e.f); const k = kEnt(e);
-    if (d >= 0 && d <= 10 && !st.tasks[k]) out.push({ k, area: 'UNIR', urg: d <= 3, t: `Entrega ${d === 0 ? 'HOY' : 'en ' + d + ' días'}: ${e.t}`, sub: asigName(e.asig) + ' · ' + e.f + (e.h ? ' ' + e.h : ''), perm: true });
+    if (d >= 0 && d <= 10 && (!st.tasks[k] || isDone(k))) out.push({ k, area: 'UNIR', asig: e.asig, urg: d <= 3, t: `Entrega ${d === 0 ? 'HOY' : 'en ' + d + ' días'}: ${e.t}`, sub: asigName(e.asig) + ' · ' + e.f + (e.h ? ' ' + e.h : ''), perm: true });
   });
   // 2. Clases de hoy
   const clasesHoy = UNIR.clasesFechadas?.length ? UNIR.clasesFechadas.filter(c => c.f === today()) : UNIR.clases.filter(c => c.dow === dow);
-  clasesHoy.forEach(c => out.push({ k: 'clase:' + c.asig, area: 'UNIR', t: `Clase ${c.h}: ${asigName(c.asig)}`, sub: c.nota || 'En directo o grabada' }));
+  clasesHoy.forEach(c => out.push({ k: 'clase:' + c.asig, area: 'UNIR', asig: c.asig, t: `Clase ${c.h}: ${asigName(c.asig)}`, sub: c.nota || 'En directo o grabada' }));
   (UNIR.eventos || []).filter(e => e.f === today()).forEach((e, i) => out.push({ k: 'evt:' + e.f + i, area: 'UNIR', urg: true, t: `${e.h} · ${e.t}`, sub: 'Evento del campus' }));
-  (UNIR.tests || []).filter(x => days(x.f) >= 0 && days(x.f) <= 3 && !st.tasks[`test:${x.asig}:${x.tema}`]).forEach(x => out.push({ k: `test:${x.asig}:${x.tema}`, perm: true, area: 'UNIR', urg: days(x.f) <= 1, t: `Test Tema ${x.tema} cierra ${days(x.f) === 0 ? 'HOY' : 'en ' + days(x.f) + ' d'}: ${asigName(x.asig)}`, sub: x.f + ' ' + x.h }));
+  (UNIR.tests || []).filter(x => days(x.f) >= 0 && days(x.f) <= 3 && (!st.tasks[`test:${x.asig}:${x.tema}`] || isDone(`test:${x.asig}:${x.tema}`))).forEach(x => out.push({ k: `test:${x.asig}:${x.tema}`, perm: true, area: 'UNIR', asig: x.asig, urg: days(x.f) <= 1, t: `Test Tema ${x.tema} cierra ${days(x.f) === 0 ? 'HOY' : 'en ' + days(x.f) + ' d'}: ${asigName(x.asig)}`, sub: x.f + ' ' + x.h }));
   // 3. Repaso UNIR: el tema que toca en cada asignatura
   const { ronda } = rondaUnir();
   // Tema del bloque = el primero con alguna asignatura sin repasar en esta ronda; se muestra en todas las que lo tengan
   const r0 = ronda - 1, revs = (a, k) => (st.unir[a.id]?.[k] || []).length;
   const maxT = Math.max(...UNIR.asignaturas.map(nTemas));
   let K = null; for (let k = 1; k <= maxT && K === null; k++) if (UNIR.asignaturas.some(a => k <= nTemas(a) && revs(a, k) <= r0)) K = k;
+  // Si hoy se ha cerrado un tema en todas las asignaturas, ese es el cupo del día: el siguiente llega mañana
+  const cerradoHoy = k => { const as = UNIR.asignaturas.filter(a => k <= nTemas(a)); return as.length > 0 && as.every(a => revs(a, k) > r0) && as.some(a => (st.unir[a.id]?.[k] || []).at(-1) === today()); };
+  if (m !== 'examenes') for (let k = (K || maxT + 1) - 1; k >= 1; k--) if (cerradoHoy(k)) { K = k; break; }
   if (K) {
     const reps = UNIR.asignaturas.filter(a => K <= nTemas(a));
     out.push({ group: true, area: 'UNIR', t: `Repaso UNIR (ronda ${ronda}): te toca el Tema ${K} de todas las asignaturas`,
       sub: m === 'examenes' ? 'Modo exámenes: hazlos todos hoy' : 'Es una cola: lo que no termines hoy sigue mañana',
-      items: reps.map(a => ({ k: `rep:${a.id}:${K}:${ronda}`, t: `${a.t} · Tema ${K}`, checked: revs(a, K) > r0,
+      items: reps.map(a => ({ asig: a.id, k: `rep:${a.id}:${K}:${ronda}`, t: `${a.t} · Tema ${K}`, checked: revs(a, K) > r0,
         onDone: () => { st.unir[a.id] ||= {}; (st.unir[a.id][K] ||= []).push(today()); },
         onUndo: () => { st.unir[a.id]?.[K]?.pop(); } })) });
   }
   // 4. TAI
-  const studied = taiStudied(); const nextTai = (() => { for (let k = 1; k <= TAI.temas; k++) if (!studied.has(k)) return k; return null; })();
-  if (m !== 'examenes' && nextTai) out.push({ k: 'tai-tema:' + nextTai, area: 'TAI', t: `TAI: ${taiTit(nextTai)}`, sub: 'Lectura en TAI Campus + audio de NotebookLM', url: TAI.app, onDone: () => { st.tai.temas[nextTai] = today(); } });
+  const studied = taiStudied(), taiHoy = Object.keys(st.log[today()] || {}).find(k => k.startsWith('tai-tema:')); const nextTai = taiHoy ? +taiHoy.split(':')[1] : (() => { for (let k = 1; k <= TAI.temas; k++) if (!studied.has(k)) return k; return null; })();
+  if (m !== 'examenes' && nextTai) out.push({ k: 'tai-tema:' + nextTai, area: 'TAI', t: `TAI: ${taiTit(nextTai)}`, sub: 'Lectura en TAI Campus + audio de NotebookLM', url: TAI.app, onDone: () => { st.tai.temas[nextTai] = today(); }, onUndo: () => { delete st.tai.temas[nextTai]; } });
   const tHoy = taiTests().filter(t => t.f === today());
   out.push({ k: 'tai-test', area: 'TAI', t: `TAI: test de ${m === 'tai' ? 50 : TAI.testDiario} preguntas`, sub: tHoy.length ? `Hecho en TAI Campus: ${tHoy.map(t => t.n.toFixed(1)).join(', ')}` : 'Se marca solo al hacerlo en TAI Campus', url: TAI.app, ...(tHoy.length ? { checked: true } : {}) });
   // 5. Certificación en curso (pausada en modo exámenes)
@@ -186,7 +192,7 @@ function planHoy() {
   if (m !== 'examenes') { const pd = proyectoDelDia(); if (pd) out.push(pd); }
   // 6. Inglés
   out.push({ k: 'ingles', area: 'Inglés', t: 'Inglés C1: 20 min', sub: 'Reading/Use of English o listening en el metro' });
-  return { m, out };
+  return { m, out, K, r0 };
 }
 
 // ───────────── Temporizador en tiempo real ─────────────
@@ -415,40 +421,71 @@ const card = (v, l, extra) => el('div', { className: 'kpi' }, el('b', { textCont
 
 function racha() { let n = 0; const d = new Date(); if (!Object.keys(st.log[today()] || {}).length) d.setDate(d.getDate() - 1); while (Object.keys(st.log[iso(d)] || {}).length) { n++; d.setDate(d.getDate() - 1); } return n; }
 
+const hecha = x => 'checked' in x ? x.checked : x.perm ? !!st.tasks[x.k] : isDone(x.k);
+function marcar(x, v) {
+  if (x.perm) st.tasks[x.k] = v;
+  setDone(x.k, v); if (v) toast(FRASES[Math.floor(Math.random() * FRASES.length)]);
+  if (v && x.onDone) x.onDone(); if (!v && x.onUndo) x.onUndo();
+  recienHecho = v ? x.k : null; save(); render();
+}
 function taskRow(x, parentArea) {
-  const done = 'checked' in x ? x.checked : x.perm ? !!st.tasks[x.k] : isDone(x.k);
+  const done = hecha(x);
   const cb = el('input', { type: 'checkbox', checked: done, 'aria-label': 'Hecho' });
-  cb.onchange = () => { if (x.perm) { st.tasks[x.k] = cb.checked; } setDone(x.k, cb.checked); if (cb.checked) toast(FRASES[Math.floor(Math.random() * FRASES.length)]); if (cb.checked && x.onDone) x.onDone(); if (!cb.checked && x.onUndo) x.onUndo(); recienHecho = cb.checked ? x.k : null; save(); render(); };
+  cb.onchange = () => marcar(x, cb.checked);
   const run = st.timer?.k === x.k;
   const tb = el('button', { className: 'tb' + (run ? ' on' : ''), title: run ? 'Parar' : 'Empezar', 'aria-label': (run ? 'Parar cronómetro: ' : 'Empezar cronómetro: ') + x.t }, icon(run ? 'stop' : 'play')); tb.onclick = () => toggleTimer(x.k, x.area || parentArea || 'Otros', x.t);
   return el('label', { className: 'task' + (done ? ' ok' : '') + (x.urg ? ' urg' : '') + (recienHecho === x.k ? ' just' : '') }, cb,
     el('span', { className: 'grow' }, el('span', { className: 'tt' }, (x.area || parentArea) ? el('span', { className: 'chip ' + (x.area || parentArea), textContent: x.area || parentArea }) : null, x.url ? link(x.url, x.t) : x.t), x.sub ? el('small', { textContent: x.sub }) : null), tb);
 }
 
+// Vista de Hoy elegida: la clásica o una de las tres pieles de hoy.js, con los mismos datos
+const pielHoy = () => PIELES.some(p => p[0] === st.cfg.hoyVista) ? st.cfg.hoyVista : 'clasica';
+const eligePiel = () => el('div', { className: 'seggroup elige', role: 'group', 'aria-label': 'Aspecto de Hoy' }, ...PIELES.map(([v, t]) => { const on = v === pielHoy(), b = el('button', { className: on ? 'on' : '', textContent: t, 'aria-pressed': String(on) }); b.onclick = () => { if (on) return; st.cfg.hoyVista = v; save(); vt(render); }; return b; }));
+const CORTO = { apt: 'Amenazas (APT)', arq: 'Arquitecturas', mov: 'Móviles', bbdd: 'Bases de datos', wifi: 'Redes wifi' };
+function ponFoto(file) { // se reduce a 560 px y se guarda en el repositorio privado, nunca en el público
+  const lee = new FileReader(), im = new Image(), mal = () => toast('No se puede leer esa imagen');
+  lee.onerror = im.onerror = mal; lee.onload = () => { im.src = lee.result; };
+  im.onload = () => { const e = Math.min(1, 560 / Math.max(im.width, im.height)), c = el('canvas', { width: Math.round(im.width * e), height: Math.round(im.height * e) }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); st.foto = { d: c.toDataURL('image/jpeg', .72), f: new Date().toISOString() }; save(); render(); };
+  lee.readAsDataURL(file);
+}
+function datosPiel({ out, K, r0 }) {
+  const plano = out.flatMap(x => x.group ? x.items.map(i => ({ ...i, area: x.area })) : [x]).map(x => ({ ...x, hecha: hecha(x) }));
+  const studied = taiStudied(); let sig = null; for (let k = 1; k <= TAI.temas && !sig; k++) if (!studied.has(k)) sig = k;
+  const reps = (a, k) => st.unir[a.id]?.[k] || [], ks = a => Array.from({ length: nTemas(a) }, (_, i) => i + 1);
+  return { el, icon, link, days, iso, calma, tareas: plano, corre: st.timer?.k, marcar, pinta: render,
+    tiempo: x => toggleTimer(x.k, x.area || 'Otros', x.t), asig: asigName, entregas: UNIR.entregas.filter(e => !st.tasks[kEnt(e)]), clases: UNIR.clasesFechadas || [], tests: UNIR.tests || [],
+    U: { K, desde: UNIR.examenes.desde, hasta: UNIR.examenes.hasta, asignaturas: UNIR.asignaturas.map(a => ({ id: a.id, corto: CORTO[a.id] || a.t, total: nTemas(a), hechos: ks(a).filter(k => reps(a, k).length > r0).length, hoy: ks(a).filter(k => reps(a, k).at(-1) === today()), pend: ks(a).filter(k => reps(a, k).length <= r0 || reps(a, k).at(-1) === today()) })) },
+    tai: { sig, total: TAI.temas, hechos: studied.size, examen: taiExamen(), hastaPausa: Math.max(0, days(UNIR.examenes.desde) - 14) }, proyectos: PROY.map(pState).filter(p => p.estado !== 'hecho'),
+    sellos: st.sellos, sellar: v => { st.sellos[today()] = { v, f: new Date().toISOString() }; save(); render(); }, actividad: f => Object.keys(st.log[f] || {}).length > 0,
+    foto: /^data:image\/jpeg;base64,/.test(st.foto?.d || '') ? st.foto.d : null, ponFoto };
+}
 function vHoy() {
-  const { m, out } = planHoy();
+  const plan = planHoy(), { m, out } = plan, piel = pielHoy();
   const hechas = Object.keys(st.log[today()] || {}).length;
   const mins = Object.values(st.mins[today()] || {}).reduce((a, b) => a + b, 0);
   const dEx = days(UNIR.examenes.desde), te = taiExamen();
   const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   const banner = { normal: 'Modo normal: UNIR + TAI + 1 certificación', examenes: 'Modo exámenes UNIR: las certificaciones quedan en pausa y del TAI solo haces el test', tai: 'Modo TAI: falta menos de un mes para el examen' }[m];
   const total = out.reduce((n, x) => n + (x.group ? x.items.length : 1), 0);
-  const ok = out.reduce((n, x) => n + (x.group ? x.items.filter(i => i.checked).length : ((x.perm ? st.tasks[x.k] : isDone(x.k)) ? 1 : 0)), 0);
+  const ok = out.reduce((n, x) => n + (x.group ? x.items.filter(i => i.checked).length : hecha(x) ? 1 : 0), 0);
   const pct = total ? Math.round(ok / total * 100) : 100;
   const h = new Date().getHours(), saludo = h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
   const ring = el('div', { className: 'ring' }, el('b', { textContent: pct + '%' })); ring.style.setProperty('--p', pctPrevio ?? 0); requestAnimationFrame(() => requestAnimationFrame(() => ring.style.setProperty('--p', pct))); pctPrevio = pct;
   if (pct === 100 && total && st.cfg.confetti !== today()) { st.cfg.confetti = today(); saveLocal(); setTimeout(confetti, 300); }
-  return [
+  const avisos = [...(perfil?.avisos || []).filter(v => !v.visto && !st.tasks['aviso:' + v.id]).map(v => {
+      const ok = el('button', { className: 'tb', title: 'Marcar como visto', 'aria-label': 'Marcar como visto' }, icon('check')); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
+      return el('div', { className: 'aviso' }, icon('bell'), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
+    })];
+  if (piel !== 'clasica') return [eligePiel(), ...avisos, ...(m === 'normal' ? toca() : []), el('div', { id: 'clock', className: 'clock' }), escena(piel, datosPiel(plan)),
+    el('details', { className: 'mas' }, el('summary', { textContent: 'Reflexión del día y últimos 14 días' }), hanseiBox(), heat())];
+  return [eligePiel(),
     el('div', { className: 'hero' }, el('div', { className: 'hero-top' }, ring, el('div', {}, el('h2', { textContent: `${saludo}, Alberto` }),
       el('p', { textContent: fecha.charAt(0).toUpperCase() + fecha.slice(1) + `: ${ok} de ${total} tareas del plan de hoy` }),
       el('p', { textContent: pct === 100 ? 'Plan del día completado.' : pct >= 50 ? 'Vas por buen camino, no pares.' : 'Empieza por lo que está en rojo.' }))), regla()),
     el('div', { className: 'mode ' + m, textContent: banner }),
     focusCard(out),
     ...(m === 'normal' ? toca() : []),
-    ...(perfil?.avisos || []).filter(v => !v.visto && !st.tasks['aviso:' + v.id]).map(v => {
-      const ok = el('button', { className: 'tb', title: 'Marcar como visto', 'aria-label': 'Marcar como visto' }, icon('check')); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
-      return el('div', { className: 'aviso' }, icon('bell'), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
-    }),
+    ...avisos,
     el('section', { className: 'kpis' },
       card(dEx > 0 ? dEx + ' d' : 'Ya', 'Exámenes UNIR (15–28 feb)'),
       card(te ? days(te) + ' d' : '¿?', te ? 'Examen TAI' : 'TAI: fecha sin publicar'),

@@ -1,6 +1,6 @@
 // Primero la red (siempre la última versión); la caché solo se usa sin conexión.
-const CACHE = 'cr-3.2.1';
-const BASE = ['./', 'index.html', 'app.js', 'data.js', 'sync.js', 'graficos.js', 'vendor/sortable.min.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+const CACHE = 'cr-3.3.0';
+const BASE = ['./', 'index.html', 'app.js', 'data.js', 'sync.js', 'graficos.js', 'hoy.js', 'hoy.css', 'vendor/sortable.min.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('cr-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
