@@ -8,7 +8,7 @@ time.sleep(1.5)
 hoy = dt.date.today().isoformat()
 remoto = {"perfil": {"unir": {"entregas": [{"f": hoy, "h": "23:59", "asig": "apt", "t": "Entrega de prueba"}],
           "clasesFechadas": [{"f": hoy, "h": "17:00–18:00", "asig": "arq"}], "tests": [], "eventos": [], "temas": {"apt": 10}},
-          "notas": {}, "tareas": [], "proyectos": [{"id": "escritos", "t": "Escritos", "estado": "activo", "prio": 1, "next": "Escribir", "obras": ["Obra A"], "backlog": ["Paso uno", "Paso dos"]}], "habitos": [{"id": "h1", "t": "Hábito", "meta": 1, "per": "semana"}], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
+          "notas": {}, "tareas": [], "proyectos": [{"id": "escritos", "t": "Escritos", "estado": "activo", "prio": 1, "next": "Escribir", "obras": ["Obra A"], "backlog": ["Paso uno", "Paso dos"]}], "pendientes": {"escritos": [{"k": "q1", "t": "Volcada", "o": "chat", "f": hoy}]}, "habitos": [{"id": "h1", "t": "Hábito", "meta": 1, "per": "semana"}], "avisos": [{"id": "T", "f": hoy, "t": "Aviso de prueba", "url": "https://www.boe.es/", "fuente": "BOE", "visto": False}]},
           "estado": None}
 st = {"sha": "s0", "conflict": True, "puts": 0}
 def api(route, req):
@@ -68,7 +68,20 @@ try:
                 pg.mouse.move(z["x"] + 90, z["y"] + 30, steps=15); pg.wait_for_timeout(300); pg.mouse.up(); pg.wait_for_timeout(700)
                 assert pg.locator('.klist[data-e="secundario"] [data-id="escritos"]').count() == 1, "el arrastre no mueve la tarjeta"
             pg.locator('[data-id="escritos"] .kt').click(); pg.locator(".panel label.task input").first.click(); pg.wait_for_timeout(300)
-            assert "1 de 2" in pg.locator(".panel").inner_text(), "el panel no cuenta los pasos"
+            assert "1 de 3" in pg.locator(".panel").inner_text(), "el panel no cuenta los pasos"
+            # Tareas largas sin recorte, lista pegada, prompt y envío a Claude
+            largo = "Cambios del tráiler " + "con mucho detalle " * 60 + "FIN"
+            pg.locator('[data-f="nuevo"]').fill(largo); pg.locator(".nuevo button").click(); pg.wait_for_timeout(200)
+            pg.locator('[data-f="nuevo"]').fill("- Paso A\n- [ ] Paso B"); pg.locator(".nuevo button").click(); pg.wait_for_timeout(200)
+            assert "1 de 6" in pg.locator(".panel").inner_text() and pg.locator(".paso", has_text="Paso B").count() == 1, "la lista pegada no crea un paso por línea"
+            pg.evaluate("() => { window.__u = []; window.open = u => { window.__u.push(u); return null; }; }")
+            pg.locator(".paso", has_text="Cambios del tráiler").locator(".ptxt").click(); pg.locator('.pedit textarea').nth(1).fill("Prompt de prueba & más"); pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300)
+            from urllib.parse import urlparse, parse_qs
+            u = pg.evaluate("window.__u[0]"); q = parse_qs(urlparse(u).query)["q"][0]
+            assert u.startswith("https://claude.ai/new?") and "FIN" in q and "Prompt de prueba & más" in q, "el envío a Claude pierde texto"
+            assert pg.locator(".pedit textarea").nth(1).input_value() == "Prompt de prueba & más", "no se guarda el prompt"
+            pg.get_by_role("button", name="Quitar").click(); pg.wait_for_timeout(200); assert "1 de 5" in pg.locator(".panel").inner_text(), "no se quita el paso"
+            assert pg.locator(".paso", has_text="Volcada").count() == 1, "no llegan los pendientes de las conversaciones"
             pg.keyboard.press("Escape"); pg.keyboard.press("Control+k"); pg.keyboard.type("Idea de prueba"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
             assert pg.locator(".entrada", has_text="Idea de prueba").count() == 1, "la captura rápida no llega a la bandeja"
             # Una entrega marcada sigue marcada aunque el robot reordene la lista, y no arrastra a otra

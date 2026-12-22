@@ -47,6 +47,7 @@ try:
                 pg.evaluate("scrollTo({ top: 0, behavior: 'instant' })")
                 if piel: pg.get_by_role("button", name=piel, exact=True).click(); pg.wait_for_timeout(500)
                 if v == "baraja": pg.evaluate("scrollTo({ top: 1e6, behavior: 'instant' })"); pg.wait_for_timeout(200)  # la barra inferior no debe tapar la mano
+                if v == "proy": pg.locator("[data-id=\"p1\"] .kt").click(); pg.wait_for_timeout(300); pg.locator(".ptxt").first.click(); pg.wait_for_timeout(300)  # panel con un paso abierto
                 pg.evaluate(axe_src)  # evaluate no pasa por la CSP de la página
                 res = pg.evaluate("tags => axe.run(document, { runOnly: { type: 'tag', values: tags } })", TAGS)
                 for x in res["violations"]:

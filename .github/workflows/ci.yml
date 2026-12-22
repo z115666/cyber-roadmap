@@ -28,7 +28,7 @@ jobs:
           pip install playwright==1.* && python -m playwright install --with-deps chromium
           npm i --no-save axe-core@4
       - name: QA de humo (vistas, temas, móvil, sync con conflicto, TAI Campus)
-        run: python tests/smoke.py
+        run: python tests/pendientes.py && python tests/smoke.py
       - name: Estructura (ningún control perdido tras un cambio de diseño)
         run: python tests/estructura.py
       - name: Accesibilidad con axe (WCAG 2.2 AA, falla si hay violaciones graves)

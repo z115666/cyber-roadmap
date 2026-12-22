@@ -35,3 +35,9 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [x] Hoy con cuatro aspectos intercambiables: clásica, la línea (metro), el sello (cuaderno) y la baraja; mismos datos, elección sincronizada
 - [x] Tipografías OFL alojadas en `fonts/`; foto final de la baraja solo en el repositorio privado
 - [x] El cupo del día no cambia al completarlo: el siguiente tema llega mañana
+
+## v3.4.0 (22-dic-2026)
+- [x] Panel de proyecto ancho, a dos columnas y con pantalla completa
+- [x] Tareas y notas sin el recorte de 200 caracteres; una lista pegada crea un paso por línea
+- [x] Prompt por tarea y envío a Claude (`claude.ai/new?q=` o la app de escritorio)
+- [x] Robot `scripts/pendientes.py`: lee las casillas abiertas de la hoja de ruta de cada proyecto; el mismo guion sirve para volcar tareas desde otras conversaciones

@@ -5,7 +5,7 @@ import { getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEF
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.3.0';
+const VERSION = '3.4.0';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
@@ -65,6 +65,7 @@ function applyPerfil(p) {
   if (Array.isArray(p.tareas)) for (const t of p.tareas) if (!TASKS.some(x => x.id === t.id)) TASKS.unshift({ id: String(t.id), t: String(t.t), hecho: !!t.hecho });
   if (p.tai?.convocatoria) TAI.convocatoria = String(p.tai.convocatoria);
   if (Array.isArray(p.proyectos)) PROY.splice(0, PROY.length, ...p.proyectos);
+  if (p.pendientes && typeof p.pendientes === 'object') PEND = p.pendientes;
   if (Array.isArray(p.habitos)) HAB.splice(0, HAB.length, ...p.habitos);
 }
 async function connect() {
@@ -111,6 +112,7 @@ const ICONS = {
   codigo: ['M8 6l-6 6 6 6M16 6l6 6-6 6'], matraz: ['M9 3h6M10 3v6L4.6 18.4A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.7-2.6L14 9V3', 'M7.5 14.5h9'],
   video: ['r2,5,14,14,2', 'M16 10l6-3v10l-6-3'], llave: ['M14.7 6.3a4 4 0 0 0 5 5L12 19a2.8 2.8 0 0 1-4-4l7.7-7.7'],
   mas: ['M12 5v14M5 12h14'], menos: ['M5 12h14'], cerrar: ['M6 6l12 12M18 6 6 18'],
+  amplia: ['M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'], reduce: ['M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'],
   compass: ['c12,12,10', 'M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z'],
 };
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -229,7 +231,7 @@ const FRASES = ['Hecho', 'Uno menos', 'Así se avanza', 'Sigue así', 'Bien juga
 function toast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 // ───────────── Proyectos (catálogo privado; nada personal en el código público) ─────────────
-const PROY = [], HAB = [];
+const PROY = [], HAB = []; let PEND = {};
 const PEST = [['activo', 'Activo'], ['fecha', 'Con fecha'], ['secundario', 'Secundario'], ['pausa', 'Pausa'], ['hecho', 'Hecho']];
 const PWIP = 3; // proyectos personales activos a la vez
 const pState = p => ({ ...p, ...(st.proy[p.id] || {}) });
@@ -245,13 +247,21 @@ function proyectoDelDia() {
   const act = PROY.map(pState).filter(p => p.estado === 'activo' || p.estado === 'fecha').sort((x, y) => (x.prio || 9) - (y.prio || 9));
   const p = t === '*' ? act.find(x => !['escritos', 'nightcore', 'lab-ia'].includes(x.id)) || act[0] : act.find(x => x.id === t) || act[0];
   if (!p) return null;
-  return { k: 'proy:' + p.id, area: 'Proyectos', t: `${p.t}: ${p.next || 'define la siguiente acción'}`, sub: 'Foco del día: 1 pomodoro como mínimo' };
+  return { k: 'proy:' + p.id, area: 'Proyectos', t: `${p.t}: ${corto(p.next) || 'define la siguiente acción'}`, sub: 'Foco del día: 1 pomodoro como mínimo' };
 }
 const TIPO = { obra: ['pluma', 'var(--g-TAI)', 'Escritura'], app: ['codigo', 'var(--g-UNIR)', 'App'], lab: ['matraz', 'var(--g-Ruta)', 'Laboratorio'], canal: ['video', 'var(--g-CV)', 'Canal'], util: ['llave', 'var(--mut)', 'Utilidad'] };
 const DIAS = [['L', 1, 'Escritura'], ['M', 2, 'Nightcore'], ['X', 3, 'Laboratorio'], ['J', 4, 'Escritura'], ['V', 5, 'Resto'], ['S', 6, 'Canal'], ['D', 0, 'Revisión']];
 // Pasos del catálogo privado (clave = índice) más los que se añaden desde la app (clave = x + índice)
-const pasos = p => [...(p.backlog || []).map((t, i) => ({ k: String(i), t })), ...(st.proy[p.id]?.extra || []).map((t, i) => ({ k: 'x' + i, t }))];
-const bkDone = p => { const bk = pasos(p), d = st.proy[p.id]?.bk || {}; return { n: bk.length, ok: bk.filter(x => d[x.k]).length }; };
+const corto = t => { t = String(t || '').trim(); const l = t.split('\n')[0]; return l.length > 140 ? l.slice(0, 137).trimEnd() + '…' : l; };
+const LARGO = 8000; // tope por texto: solo protege el tamaño del archivo de datos
+// Pasos de un proyecto: los del perfil, los tuyos y los que vuelcan los robots y las conversaciones (perfil.pendientes).
+// `ed` guarda tus cambios de texto y tu prompt, `no` los que has quitado y `env` cuándo se mandó cada uno a Claude.
+const pasos = p => { const x = st.proy[p.id] || {}, ed = x.ed || {}, no = x.no || {};
+  return [...(p.backlog || []).map((t, i) => ({ k: String(i), t })), ...(x.extra || []).map((t, i) => ({ k: 'x' + i, t })),
+    ...(PEND[p.id] || []).map(q => ({ k: 'c' + q.k, t: q.t, q: q.q || '', g: q.g || '', o: q.o, f: q.f, ok: !!q.ok }))]
+    .filter(q => !no[q.k]).map(q => ({ ...q, ...(ed[q.k] || {}) })); };
+const pasoOk = (p, x) => st.proy[p.id]?.bk?.[x.k] ?? !!x.ok;
+const bkDone = p => { const bk = pasos(p); return { n: bk.length, ok: bk.filter(x => pasoOk(p, x)).length }; };
 const fechaCorta = f => new Date(f + 'T00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', ...(f.slice(0, 4) !== today().slice(0, 4) ? { year: 'numeric' } : {}) });
 // Proyectos programados: siguen en Pausa hasta su fecha «desde» y entonces la app propone activarlos
 const toca = () => PROY.map(pState).filter(p => p.desde && p.estado === 'pausa' && days(p.desde) <= 0).sort((x, y) => x.desde < y.desde ? -1 : 1).slice(0, 1).map(p => {
@@ -288,10 +298,10 @@ function vProyectos() {
   return out;
 }
 // Bandeja de entrada (GTD): se captura desde cualquier vista y aquí se decide a qué proyecto va
-const capturar = t => { t = t.trim().slice(0, 300); if (!t) return; st.inbox[Date.now().toString(36)] = { t, f: today() }; save(); render(); toast('Guardado en la bandeja'); };
+const capturar = t => { t = t.trim().slice(0, LARGO); if (!t) return; st.inbox[Date.now().toString(36)] = { t, f: today() }; save(); render(); toast('Guardado en la bandeja'); };
 function vBandeja(all) {
   const pend = Object.entries(st.inbox).filter(([, x]) => !x.h).sort((a, b) => a[0] < b[0] ? 1 : -1);
-  const inp = el('input', { type: 'text', className: 'grow', placeholder: 'Apunta una idea o tarea y decide luego', maxLength: 300, 'aria-label': 'Nueva entrada en la bandeja' });
+  const inp = el('input', { type: 'text', className: 'grow', placeholder: 'Apunta una idea o tarea y decide luego', maxLength: LARGO, 'aria-label': 'Nueva entrada en la bandeja' });
   const f = el('form', { className: 'row' }, inp, el('button', { textContent: 'Guardar' })); f.onsubmit = ev => { ev.preventDefault(); capturar(inp.value); };
   return [el('h2', { textContent: pend.length ? `Bandeja (${pend.length})` : 'Bandeja' }), f, ...pend.map(([id, x]) => {
     const fin = el('button', { className: 'tb', 'aria-label': 'Descartar: ' + x.t, title: 'Descartar o hecho' }, icon('check')); fin.onclick = () => { st.inbox[id] = { ...x, h: true }; save(); render(); };
@@ -315,37 +325,86 @@ function pCard(p) {
   const [ic, col] = TIPO[p.tipo] || TIPO.util, b = bkDone(p), d = p.fecha ? days(p.fecha) : null, espera = p.desde && p.estado === 'pausa' && days(p.desde) > 0;
   const t = el('button', { className: 'kt', textContent: p.t }); t.onclick = () => abrirProyecto(p.id);
   const c = el('article', { className: 'kcard' }, el('div', { className: 'kr' }, el('span', { className: 'kic' }, icon(ic)), t, b.n ? el('span', { className: 'kan', title: `${b.ok} de ${b.n} pasos` }, anillo(b.ok / b.n, 22, 'var(--tc)', 3)) : null),
-    p.next ? el('p', { textContent: p.next }) : null,
+    p.next ? el('p', { textContent: corto(p.next) }) : null,
     (d !== null || espera || (p.prio <= 2 && p.estado === 'activo')) ? el('div', { className: 'meta' }, p.prio <= 2 && p.estado === 'activo' ? el('span', { className: 'tag badge', textContent: 'Prioridad ' + p.prio }) : null, espera ? el('span', { textContent: 'Empieza el ' + fechaCorta(p.desde) }) : null, d !== null ? el('span', { textContent: d >= 0 ? `Quedan ${d} días` : `Venció hace ${-d} días` }) : null) : null);
   c.dataset.id = p.id; c.style.setProperty('--tc', col); c.onclick = ev => { if (!ev.target.closest('button,a')) abrirProyecto(p.id); };
   return c;
 }
 // Panel lateral con <dialog>: el foco queda dentro y se cierra con Escape o pulsando fuera
 const panel = el('dialog', { className: 'panel', 'aria-label': 'Detalle del proyecto' }); document.body.append(panel);
-panel.addEventListener('close', () => { abierto = null; }); panel.addEventListener('click', ev => { if (ev.target === panel) panel.close(); });
+panel.addEventListener('close', () => { abierto = pasoAb = null; render(); }); panel.addEventListener('click', ev => { if (ev.target === panel) panel.close(); });
+let pasoAb = null;
+// Guarda mientras se escribe, sin repintar: así no se pierde el cursor ni el clic siguiente
+const anota = (id, patch) => { st.proy[id] = { ...(st.proy[id] || {}), ...patch, f: new Date().toISOString() }; save(); };
+const area = (f, value, placeholder, etiqueta, alEscribir, rows = 1) => { const a = el('textarea', { value, placeholder, rows, maxLength: LARGO, 'aria-label': etiqueta }); a.dataset.f = f; a.oninput = () => alEscribir(a.value); return a; };
+// Mandar a Claude: abre la conversación con el texto escrito (el Intro final es tuyo) y lo deja también copiado
+const enApp = () => { try { return localStorage.getItem('cyberRoadmap.enApp') === '1'; } catch { return false; } }; // por dispositivo: el móvil no tiene esa app
+const CHAT = /^https:\/\/claude\.ai\/[\w\-/]+$/;
+const paraClaude = (p, x) => [`Proyecto: ${p.t}`, p.repo ? `Repositorio: ${p.repo}` : '', `Tarea: ${x.t.trim()}`, '', x.q?.trim() || 'Revisa cómo está ahora, dime el plan en pocas líneas y empieza. Trabaja en ciclo PDCA, con QA y la versión anterior a mano por si hay que revertir.', '',
+  'Al terminar, apunta en mi Cyber Roadmap lo que quede pendiente con la skill volcar-pendientes. Si no la tienes, dame la lista con «- » delante de cada tarea para pegarla.'].filter((l, i, a) => l || a[i - 1]).join('\n');
+function aClaude(p, x, nueva) {
+  const txt = paraClaude(p, x), chat = !nueva && CHAT.test(st.proy[p.id]?.chat || '') ? st.proy[p.id].chat : '', cabe = txt.length <= 13500;
+  navigator.clipboard?.writeText(txt).catch(() => {});
+  let u = chat || 'https://claude.ai/new' + (cabe ? '?q=' + encodeURIComponent(txt) : '');
+  if (enApp() && (!chat || /ai\/(chat|project)\//.test(chat))) { u = u.replace('https:', 'claude:'); el('a', { href: u }).click(); } else window.open(u, '_blank', 'noopener');
+  toast(chat || !cabe ? 'Copiado: pégalo en Claude con Ctrl+V' : 'Abierto en Claude: revisa y pulsa Intro');
+  setP(p.id, { env: { ...(st.proy[p.id]?.env || {}), [x.k]: today() } });
+}
+function pasoFila(p, x) {
+  const ok = pasoOk(p, x), ab = pasoAb === x.k, cb = el('input', { type: 'checkbox', checked: ok, 'aria-label': 'Hecho: ' + x.t.slice(0, 80) }); cb.dataset.f = 'b' + x.k;
+  cb.onchange = () => { const n = bkDone(p), si = cb.checked; setP(p.id, { bk: { ...(st.proy[p.id]?.bk || {}), [x.k]: si } }); if (si) { if (n.ok + 1 === n.n) { confetti(); toast('Todos los pasos hechos'); } else toast('Paso completado'); } };
+  const env = st.proy[p.id]?.env?.[x.k], pie = [x.o === 'chat' ? 'De una conversación' + (x.f ? ', ' + fechaCorta(x.f) : '') : '', env ? 'Enviado a Claude el ' + fechaCorta(env) : '', x.q?.trim() && !ab ? 'Con prompt' : ''].filter(Boolean).join('. ');
+  const tt = el('span', { className: 'tt', textContent: x.t }), tx = el('button', { className: 'ptxt', 'aria-expanded': String(ab), title: ab ? 'Cerrar' : 'Editar tarea y prompt' }, tt, pie ? el('small', { textContent: pie }) : null); if (!pie) tx.replaceChildren(tt);
+  tx.dataset.f = 't' + x.k; tx.onclick = () => { pasoAb = ab ? null : x.k; pintarPanel(); };
+  const go = el('button', { className: 'tb', 'aria-label': 'Enviar a Claude: ' + x.t.slice(0, 80), title: 'Enviar a Claude' }, icon('play')); go.dataset.f = 'g' + x.k; go.onclick = () => aClaude(p, { ...x, ...(st.proy[p.id]?.ed?.[x.k] || {}) });
+  const fila = el('div', { className: 'paso' + (ok ? ' ok' : '') + (ab ? ' ab' : '') }, el('label', { className: 'task' }, cb), tx, go);
+  if (ab) {
+    const ed = c => { anota(p.id, { ed: { ...(st.proy[p.id]?.ed || {}), [x.k]: { t: x.t, q: x.q || '', ...(st.proy[p.id]?.ed?.[x.k] || {}), ...c } } }); if (c.t !== undefined) tt.textContent = c.t; };
+    const sig = el('button', { textContent: 'Poner como siguiente' }); sig.onclick = () => { setP(p.id, { next: tt.textContent }); toast('Es tu siguiente acción'); };
+    const env2 = el('button', { className: 'pri' }, icon('play'), 'Enviar a Claude'); env2.onclick = go.onclick;
+    const nue = CHAT.test(st.proy[p.id]?.chat || '') ? el('button', { textContent: 'En una conversación nueva' }) : null; if (nue) nue.onclick = () => aClaude(p, { ...x, ...(st.proy[p.id]?.ed?.[x.k] || {}) }, true);
+    const fuera = el('button', { textContent: 'Quitar' }); fuera.onclick = () => { pasoAb = null; setP(p.id, { no: { ...(st.proy[p.id]?.no || {}), [x.k]: true } }); toast('Quitado. Puedes recuperarlo abajo'); };
+    fila.append(el('div', { className: 'pedit' }, el('h3', { textContent: 'Tarea' }), area('et' + x.k, x.t, 'Qué hay que hacer', 'Texto de la tarea', v => ed({ t: v }), 2),
+      el('h3', { textContent: 'Prompt para Claude' }), area('eq' + x.k, x.q || '', 'Opcional. Si lo dejas vacío, se envía la tarea con el nombre del proyecto y tu forma de trabajar', 'Prompt para Claude', v => ed({ q: v }), 4),
+      el('div', { className: 'row' }, ...[env2, nue, sig, fuera].filter(Boolean))));
+  }
+  return fila;
+}
 function pintarPanel() {
   const raw = abierto && PROY.find(x => x.id === abierto); if (!raw) { if (panel.open) panel.close(); return; }
-  const p = pState(raw), [ic, col, tipo] = TIPO[p.tipo] || TIPO.util, b = bkDone(p), foco = panel.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+  const p = pState(raw), [ic, col, tipo] = TIPO[p.tipo] || TIPO.util, b = bkDone(p), act = panel.contains(document.activeElement) ? document.activeElement : null, foco = act?.dataset.f, cur = act?.tagName === 'TEXTAREA' ? [act.selectionStart, act.selectionEnd] : null, borrador = panel.dataset.p === p.id ? panel.querySelector('[data-f="nuevo"]')?.value || '' : '';
   const close = el('button', { className: 'tb', 'aria-label': 'Cerrar' }, icon('cerrar')); close.onclick = () => panel.close();
+  const max = el('button', { className: 'tb maxi', 'aria-label': 'Pantalla completa', 'aria-pressed': String(!!st.cfg.panelMax), title: st.cfg.panelMax ? 'Reducir' : 'Pantalla completa' }, icon(st.cfg.panelMax ? 'reduce' : 'amplia')); max.dataset.f = 'max'; max.onclick = () => { st.cfg.panelMax = !st.cfg.panelMax; save(); pintarPanel(); };
   const est = el('div', { className: 'seggroup', role: 'group', 'aria-label': 'Estado' }, ...PEST.map(([v, l]) => { const x = el('button', { className: v === p.estado ? 'on' : '', textContent: l, 'aria-pressed': String(v === p.estado) }); x.dataset.f = 'e' + v; x.onclick = () => { setP(p.id, { estado: v }); if (v === 'hecho') confetti(); }; return x; }));
-  const nx = el('input', { type: 'text', value: p.next || '', placeholder: 'Un paso concreto que puedas empezar ya', maxLength: 160, 'aria-label': 'Siguiente acción' }); nx.onchange = () => setP(p.id, { next: nx.value.slice(0, 160) });
+  const nx = area('next', p.next || '', 'Un paso concreto que puedas empezar ya', 'Siguiente acción', v => anota(p.id, { next: v }), 2);
   const foc = el('button', { className: 'pri' }, icon('play'), 'Empezar 25 min'); foc.onclick = () => { panel.close(); if (st.timer?.k !== 'proy:' + p.id) toggleTimer('proy:' + p.id, 'Proyectos', p.t); };
-  const hecha = el('button', {}, icon('check'), 'Hecha'); hecha.onclick = () => { if (!p.next) return; setDone('pa:' + p.id + ':' + Date.now().toString(36), true); const q = pasos(p).find(x => !(st.proy[p.id]?.bk || {})[x.k] && x.t !== p.next); toast(q ? 'Hecha. Te propongo el siguiente paso' : 'Hecha'); setP(p.id, { next: q ? q.t.slice(0, 160) : '' }); };
-  const lista = pasos(p).map(x => { const ok = !!st.proy[p.id]?.bk?.[x.k], cb = el('input', { type: 'checkbox', checked: ok }); cb.dataset.f = 'b' + x.k;
-    cb.onchange = () => { const bk = { ...(st.proy[p.id]?.bk || {}) }; if (cb.checked) bk[x.k] = true; else delete bk[x.k]; const n = bkDone(p); setP(p.id, { bk }); if (cb.checked) { if (n.ok + 1 === n.n) { confetti(); toast('Todos los pasos hechos'); } else toast('Paso completado'); } };
-    return el('label', { className: 'task' + (ok ? ' ok' : '') }, cb, el('span', { className: 'grow' }, el('span', { className: 'tt', textContent: x.t }))); });
-  const nv = el('input', { type: 'text', placeholder: 'Añadir un paso', maxLength: 200, className: 'grow', 'aria-label': 'Nuevo paso' }); nv.dataset.f = 'nuevo';
-  const fn = el('form', { className: 'row' }, nv, el('button', { textContent: 'Añadir' })); fn.onsubmit = ev => { ev.preventDefault(); const v = nv.value.trim(); if (v) setP(p.id, { extra: [...(st.proy[p.id]?.extra || []), v.slice(0, 200)] }); };
-  const nota = el('textarea', { value: st.proy[p.id]?.nota || '', placeholder: 'Decisiones, enlaces, dudas', rows: 4, maxLength: 2000, 'aria-label': 'Notas' }); nota.onchange = () => setP(p.id, { nota: nota.value.slice(0, 2000) });
-  panel.style.setProperty('--tc', col); const y = panel.scrollTop;
-  panel.replaceChildren(...[el('div', { className: 'row ptop' }, el('span', { className: 'kic' }, icon(ic)), el('small', { className: 'grow', textContent: tipo + (p.fecha ? `, para el ${p.fecha}` : '') }), close),
-    el('h2', {}, p.url ? link(p.url, p.t) : p.t), p.obj ? el('p', { textContent: p.obj }) : null, est,
-    el('h3', { textContent: 'Siguiente acción' }), nx, el('div', { className: 'row' }, foc, hecha),
-    el('h3', { textContent: b.n ? `Pasos (${b.ok} de ${b.n})` : 'Pasos' }), b.n ? el('div', { className: 'bar' }, el('i', { style: `width:${b.ok / b.n * 100}%` })) : null, ...lista, fn,
-    p.tiene ? el('h3', { textContent: 'Lo que ya tiene' }) : null, p.tiene ? el('p', { textContent: p.tiene }) : null,
-    Array.isArray(p.obras) ? el('h3', { textContent: 'Obras' }) : null, Array.isArray(p.obras) ? el('p', { textContent: p.obras.join(', ') }) : null,
-    el('h3', { textContent: 'Notas' }), nota].filter(Boolean));
-  if (!panel.open) panel.showModal(); panel.scrollTop = y; if (foco) panel.querySelector(`[data-f="${foco}"]`)?.focus();
+  const hecha = el('button', {}, icon('check'), 'Hecha'); hecha.onclick = () => { if (!nx.value.trim()) return; setDone('pa:' + p.id + ':' + Date.now().toString(36), true); const q = pasos(p).find(x => !pasoOk(p, x) && x.t !== nx.value); toast(q ? 'Hecha. Te propongo el siguiente paso' : 'Hecha'); setP(p.id, { next: q ? q.t : '' }); };
+  const ps = pasos(p), faltan = ps.filter(x => !pasoOk(p, x)), hechos = ps.filter(x => pasoOk(p, x)), lista = []; let g = '';
+  for (const x of faltan) { const y = x.k[0] === 'c' ? x.g || 'De tus conversaciones' : ''; if (y !== g) { g = y; lista.push(el('h4', { textContent: y })); } lista.push(pasoFila(p, x)); }
+  const nv = area('nuevo', borrador, 'Escribe una tarea, tan larga como quieras. Si pegas una lista con guiones, se crea un paso por línea', 'Nuevo paso', () => {}, 3);
+  const fn = el('form', { className: 'nuevo' }, nv, el('div', { className: 'row' }, el('button', { textContent: 'Añadir' })));
+  fn.onsubmit = ev => { ev.preventDefault(); const v = nv.value.trim(); if (!v) return; const li = v.split('\n').filter(l => l.trim()), varios = li.length > 1 && li.every(l => /^\s*[-*•]\s/.test(l)); nv.value = '';
+    setP(p.id, { extra: [...(st.proy[p.id]?.extra || []), ...(varios ? li.map(l => l.replace(/^\s*[-*•]\s+(\[[ x]\]\s*)?/, '')) : [v])] }); toast(varios ? `${li.length} pasos añadidos` : 'Paso añadido'); };
+  nv.onkeydown = ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); fn.requestSubmit(); } };
+  const nota = area('nota', st.proy[p.id]?.nota || '', 'Decisiones, enlaces, dudas', 'Notas', v => anota(p.id, { nota: v }), 6); nota.maxLength = 20000;
+  const chat = el('input', { type: 'url', value: st.proy[p.id]?.chat || '', placeholder: 'https://claude.ai/chat/…', 'aria-label': 'Conversación de Claude del proyecto' }); chat.dataset.f = 'chat';
+  chat.onchange = () => { const v = chat.value.trim().split(/[?#]/)[0]; if (v && !CHAT.test(v)) return toast('Pega un enlace de claude.ai'); setP(p.id, { chat: v }); };
+  const app = el('input', { type: 'checkbox', checked: enApp() }); app.dataset.f = 'app'; app.onchange = () => { try { localStorage.setItem('cyberRoadmap.enApp', app.checked ? '1' : ''); } catch { /* sin almacenamiento */ } };
+  const nq = Object.keys(st.proy[p.id]?.no || {}).length, rec = nq ? el('button', { textContent: nq === 1 ? 'Recuperar el paso quitado' : `Recuperar ${nq} pasos quitados` }) : null; if (rec) rec.onclick = () => setP(p.id, { no: {} });
+  const plegado = hechos.length ? el('details', { className: 'hechos', open: panel.dataset.p === p.id && !!panel.querySelector('.hechos')?.open }, el('summary', { textContent: `Hechos (${hechos.length})` }), ...hechos.map(x => pasoFila(p, x))) : null;
+  panel.style.setProperty('--tc', col); panel.classList.toggle('max', !!st.cfg.panelMax); const y = panel.scrollTop;
+  const n = (...a) => a.filter(Boolean);
+  panel.replaceChildren(
+    el('div', { className: 'row ptop' }, el('span', { className: 'kic' }, icon(ic)), el('small', { className: 'grow', textContent: tipo + (p.fecha ? `, para el ${p.fecha}` : '') }), max, close),
+    el('h2', {}, p.url ? link(p.url, p.t) : p.t), ...n(p.obj ? el('p', { textContent: p.obj }) : null),
+    el('div', { className: 'pcols' },
+      el('div', { className: 'pcab' }, ...n(est, el('h3', { textContent: 'Siguiente acción' }), nx, el('div', { className: 'row' }, foc, hecha))),
+      el('div', { className: 'ppasos' }, ...n(el('h3', { textContent: b.n ? `Pasos (${b.ok} de ${b.n})` : 'Pasos' }), b.n ? el('div', { className: 'bar' }, el('i', { style: `width:${b.ok / b.n * 100}%` })) : null, fn, ...lista, plegado, rec)),
+      el('div', { className: 'pmas' }, ...n(el('h3', { textContent: 'Notas' }), nota, p.tiene ? el('h3', { textContent: 'Lo que ya tiene' }) : null, p.tiene ? el('p', { textContent: p.tiene }) : null,
+        Array.isArray(p.obras) ? el('h3', { textContent: 'Obras' }) : null, Array.isArray(p.obras) ? el('p', { textContent: p.obras.join(', ') }) : null,
+        el('h3', { textContent: 'Conversación de Claude' }), chat, el('small', { textContent: 'Si la pones, el play abre esa conversación y solo tienes que pegar. Vacía, abre una nueva con el texto ya escrito.' }), el('label', { className: 'enapp' }, app, 'En este equipo, abrir en la app de escritorio de Claude')))));
+  panel.dataset.p = p.id; if (!panel.open) panel.showModal(); panel.scrollTop = y;
+  if (foco) { const q = panel.querySelector(`[data-f="${foco}"]`); q?.focus({ preventScroll: true }); if (cur && q?.setSelectionRange) q.setSelectionRange(...cur); }
 }
 // Taller: palabras por día, bandeja de ideas y fichas de personajes por obra
 function taller() {

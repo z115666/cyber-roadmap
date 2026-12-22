@@ -396,7 +396,7 @@ button:active,.tb:active,.tema:active,label.task:active input{transform:scale(.9
 .entrada small{color:var(--mut)}
 form.row{margin:8px 0}
 form .grow{min-width:0}
-.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 24px}
+.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 24px}
 .habit{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .habit small{display:block;overflow-wrap:anywhere}
 .habit .grow{min-width:0}
@@ -434,7 +434,7 @@ form .grow{min-width:0}
 dialog{color:var(--tx);background:var(--s1);border:1px solid var(--line2);padding:0}
 dialog::backdrop{background:rgba(8,10,12,.55)}
 html:has(dialog[open]){overflow:hidden}
-.panel{position:fixed;inset:0 0 0 auto;margin:0;width:min(480px,100vw);height:100dvh;max-height:none;max-width:none;border-width:0 0 0 1px;padding:16px 24px 48px;overflow-y:auto;overscroll-behavior:contain}
+.panel{position:fixed;inset:0 0 0 auto;margin:0;width:min(1040px,94vw);height:100dvh;max-height:none;max-width:none;border-width:0 0 0 1px;padding:16px 24px 48px;overflow-y:auto;overscroll-behavior:contain}
 .panel[open]{animation:entra .28s cubic-bezier(.2,.7,.2,1)}
 .panel h2{margin:4px 0 8px;font-size:22px}
 .panel h3{margin-top:24px}
@@ -443,6 +443,24 @@ html:has(dialog[open]){overflow:hidden}
 .panel .ptop small{color:var(--mut)}
 .panel .bar i{background:var(--tc)}
 .panel .seggroup button{padding:8px 10px;font-size:13px}
+.panel.max{width:100vw;border:0}
+.pcols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);grid-template-areas:"pasos cab" "pasos mas";grid-template-rows:auto 1fr;gap:0 40px;align-items:start;max-width:1400px;margin:0 auto}
+.pcab{grid-area:cab}.ppasos{grid-area:pasos}.pmas{grid-area:mas}
+.ppasos>h3:first-child{margin-top:12px}.panel h4{margin:24px 0 4px;font-size:15px;font-weight:600}
+.panel textarea{field-sizing:content;min-height:44px;max-height:60vh}
+.nuevo{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin:12px 0}.nuevo .row{margin:0}.pcab .seggroup{display:flex;flex-wrap:nowrap;margin:12px 0 0}.pcab .seggroup button{flex:auto;padding:8px 6px}.panel>h2,.panel>p{max-width:1400px;margin-inline:auto}
+.paso{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:4px;border-top:1px solid var(--line);padding:6px 0}
+.paso label.task{border:0;padding:0;min-height:44px;width:44px;justify-content:center;gap:0}
+.paso .ptxt{background:none;border:0;padding:10px 4px;min-height:44px;text-align:left;font-weight:400;display:flex;flex-direction:column;gap:2px;cursor:pointer;border-radius:var(--r1);line-height:1.45}
+.paso .ptxt:hover{background:var(--s1)}
+.paso .tt{white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.paso.ab .tt{-webkit-line-clamp:1}
+.paso small,.pmas small{color:var(--mut);font-size:13px}
+.paso.ok .tt{text-decoration:line-through;color:var(--mut)}
+.pedit{grid-column:1/-1;padding:0 4px 16px 48px}.pedit h3{margin:8px 0 4px}
+.pmas input[type=url]{width:100%}.enapp{display:flex;gap:8px;align-items:center;min-height:44px}
+.hechos{margin-top:20px}.hechos summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut)}
+@media (max-width:900px){.pcols{grid-template-columns:minmax(0,1fr);grid-template-areas:"cab" "pasos" "mas";grid-template-rows:none}.maxi{display:none}.panel,.panel.max{width:100vw}.pedit{padding-left:4px}}
 @keyframes entra{from{transform:translateX(40px);opacity:0}}
 .foco{inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;background:var(--bg)}
 .foco[open]{display:grid;place-items:center;animation:fade .3s}
