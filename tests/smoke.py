@@ -91,12 +91,14 @@ try:
             pg.evaluate("() => { window.__c = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__c.push([t, window.__u.length]); } } }); }")
             pg.locator("summary", has_text="Estado y conversación").click()
             pg.locator('[data-f="chat"]').fill("https://claude.ai/chat/abc-123"); pg.locator('[data-f="chat"]').press("Tab"); pg.wait_for_timeout(200)
-            pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300); assert "Texto copiado" in pg.locator(".envio").inner_text()
+            pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300); u = pg.evaluate("window.__u.pop()")
+            assert u.startswith("https://claude.ai/new?q=") and "abc-123" in u and not pg.locator(".envio").is_visible(), "con conversación propia, el play debe abrir un chat nuevo ya escrito"
+            pg.get_by_role("button", name="Copiar y abrir su conversación").click(); pg.wait_for_timeout(300); assert "Texto copiado" in pg.locator(".envio").inner_text()
             assert pg.evaluate("window.__u.length") == 1 and "Prompt de prueba" in pg.evaluate("window.__c[0][0]"), "abre la conversación antes de copiar"
             pg.get_by_role("button", name="Abrir la conversación").click(); pg.wait_for_timeout(200); assert pg.evaluate("window.__u[1]") == "https://claude.ai/chat/abc-123"
             # Si el navegador rechaza los dos métodos, el texto queda a la vista y seleccionado
             pg.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('no'); }; document.execCommand = () => false; }")
-            pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300); assert "no me ha dejado copiar" in pg.locator(".envio").inner_text()
+            pg.get_by_role("button", name="Copiar y abrir su conversación").click(); pg.wait_for_timeout(300); assert "no me ha dejado copiar" in pg.locator(".envio").inner_text()
             pg.get_by_role("button", name="Cancelar").click(); pg.wait_for_timeout(100)
             pg.get_by_role("button", name="Quitar").click(); pg.wait_for_timeout(200); assert "Más adelante (1)" in pg.locator(".panel").inner_text(), "no se quita el paso"
             assert pg.locator(".paso", has_text="Volcada").count() == 1, "no llegan los pendientes de las conversaciones"

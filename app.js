@@ -6,7 +6,7 @@ import { pullTarjetas, getToken, getRepo, setToken, clearToken, pull, push, read
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.6.0';
+const VERSION = '3.6.1';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
@@ -353,7 +353,7 @@ const area = (f, value, placeholder, etiqueta, alEscribir, rows = 1) => { const 
 // Mandar a Claude: abre la conversación con el texto escrito (el Intro final es tuyo) y lo deja también copiado
 const enApp = () => { try { return localStorage.getItem('cyberRoadmap.enApp') === '1'; } catch { return false; } }; // por dispositivo: el móvil no tiene esa app
 const CHAT = /^https:\/\/claude\.ai\/[\w\-/]+$/;
-const paraClaude = (p, x) => [`Proyecto: ${p.t}`, p.repo ? `Repositorio: ${p.repo}` : '', `Tarea: ${x.t.trim()}`, '', x.q?.trim() || 'Revisa cómo está ahora, dime el plan en pocas líneas y empieza. Trabaja en ciclo PDCA, con QA y la versión anterior a mano por si hay que revertir.', '',
+const paraClaude = (p, x) => [`Proyecto: ${p.t}`, p.repo ? `Repositorio: ${p.repo}` : '', CHAT.test(st.proy[p.id]?.chat || '') ? `Conversación anterior de este proyecto: ${st.proy[p.id].chat} (consúltala si puedes buscar en mis chats; si no, dímelo y sigue con el repositorio)` : '', `Tarea: ${x.t.trim()}`, '', x.q?.trim() || 'Revisa cómo está ahora, dime el plan en pocas líneas y empieza. Trabaja en ciclo PDCA, con QA y la versión anterior a mano por si hay que revertir.', '',
   'Al terminar, apunta en mi Cyber Roadmap lo que quede pendiente con la skill volcar-pendientes. Si no la tienes, dame la lista con «- » delante de cada tarea para pegarla.'].filter((l, i, a) => l || a[i - 1]).join('\n');
 // Copia con la página todavía en primer plano. El respaldo síncrono cubre los navegadores que rechazan el portapapeles moderno.
 async function copiar(txt, dentro = document.body) {
@@ -364,16 +364,16 @@ async function copiar(txt, dentro = document.body) {
 const abreClaude = u => { if (enApp() && /ai\/(new|chat|project)\b/.test(u)) el('a', { href: u.replace('https:', 'claude:') }).click(); else window.open(u, '_blank', 'noopener'); };
 const envio = el('dialog', { className: 'envio', 'aria-label': 'Enviar a Claude' }); document.body.append(envio);
 envio.addEventListener('click', ev => { if (ev.target === envio) envio.close(); });
-async function aClaude(p, x) {
+// El play abre siempre un chat nuevo: es el único sitio donde Claude admite el texto ya escrito. `pegar` lleva a la conversación del proyecto.
+async function aClaude(p, x, pegar) {
   const txt = paraClaude(p, x), cabe = txt.length <= 13500, chat = CHAT.test(st.proy[p.id]?.chat || '') ? st.proy[p.id].chat : '', nueva = 'https://claude.ai/new' + (cabe ? '?q=' + encodeURIComponent(txt) : '');
   const hecho = () => { envio.close(); setP(p.id, { env: { ...(st.proy[p.id]?.env || {}), [x.k]: today() } }); };
-  if (!chat && cabe) { abreClaude(nueva); hecho(); return toast('Abierto en Claude: revisa y pulsa Intro'); }
+  if (cabe && !(pegar && chat)) { abreClaude(nueva); hecho(); return toast('Abierto en Claude con el texto escrito: pulsa Intro'); }
   // Claude no deja escribir desde fuera en una conversación ya empezada: primero se copia y, con el texto asegurado, se abre
   const tx = el('textarea', { value: txt, readOnly: true, rows: 7, 'aria-label': 'Texto para Claude' }), est = el('p', { role: 'status', textContent: 'Copiando el texto…' });
   const ab = el('button', { className: 'pri' }, icon('play'), chat ? 'Abrir la conversación' : 'Abrir Claude'); ab.onclick = () => { abreClaude(chat || nueva); hecho(); };
-  const nv = chat && cabe ? el('button', { textContent: 'Mejor en una nueva, ya escrito' }) : null; if (nv) nv.onclick = () => { abreClaude(nueva); hecho(); };
   const no = el('button', { textContent: 'Cancelar' }); no.onclick = () => envio.close();
-  envio.replaceChildren(el('h2', { textContent: chat ? 'Enviar a la conversación del proyecto' : 'Enviar a Claude' }), est, tx, el('div', { className: 'row' }, ...[ab, nv, no].filter(Boolean)));
+  envio.replaceChildren(el('h2', { textContent: chat ? 'Enviar a la conversación del proyecto' : 'Enviar a Claude' }), est, tx, el('div', { className: 'row' }, ab, no));
   if (!envio.open) envio.showModal(); ab.focus();
   const ok = await copiar(txt, envio); est.textContent = ok ? 'Texto copiado. Abre la conversación, haz clic donde se escribe y pega con Ctrl+V.' : 'El navegador no me ha dejado copiar. Copia el texto de abajo con Ctrl+C y pégalo en la conversación.';
   if (!ok) { tx.focus(); tx.select(); } else ab.focus();
@@ -390,10 +390,11 @@ function pasoFila(p, x) {
     const ed = c => { anota(p.id, { ed: { ...(st.proy[p.id]?.ed || {}), [x.k]: { t: x.t, q: x.q || '', ...(st.proy[p.id]?.ed?.[x.k] || {}), ...c } } }); if (c.t !== undefined) tt.textContent = c.t; };
     const sig = el('button', { textContent: 'Poner como siguiente' }); sig.onclick = () => { setP(p.id, { next: tt.textContent }); toast('Es tu siguiente acción'); };
     const env2 = el('button', { className: 'pri' }, icon('play'), 'Enviar a Claude'); env2.onclick = go.onclick;
+    const pega = CHAT.test(st.proy[p.id]?.chat || '') ? el('button', { textContent: 'Copiar y abrir su conversación' }) : null; if (pega) pega.onclick = () => aClaude(p, { ...x, ...(st.proy[p.id]?.ed?.[x.k] || {}) }, true);
     const fuera = el('button', { textContent: 'Quitar' }); fuera.onclick = () => { pasoAb = null; setP(p.id, { no: { ...(st.proy[p.id]?.no || {}), [x.k]: true } }); toast('Quitado. Puedes recuperarlo abajo'); };
     fila.append(el('div', { className: 'pedit' }, el('h3', { textContent: 'Tarea' }), area('et' + x.k, x.t, 'Qué hay que hacer', 'Texto de la tarea', v => ed({ t: v }), 2),
       el('h3', { textContent: 'Prompt para Claude' }), area('eq' + x.k, x.q || '', 'Opcional. Si lo dejas vacío, se envía la tarea con el nombre del proyecto y tu forma de trabajar', 'Prompt para Claude', v => ed({ q: v }), 4),
-      el('div', { className: 'row' }, env2, sig, fuera)));
+      el('div', { className: 'row' }, ...[env2, pega, sig, fuera].filter(Boolean))));
   }
   return fila;
 }
@@ -431,7 +432,7 @@ function pintarPanel() {
       hechos.length || rec ? pliega('hechos', `Hechos (${hechos.length})`, ...hechos.map(x => pasoFila(p, x)), ...n(rec)) : null,
       pliega('notas', 'Notas', nota),
       pliega('ajustes', 'Estado y conversación de Claude', ...n(el('small', { textContent: tipo + (p.fecha ? `, para el ${p.fecha}` : '') + (p.obj ? `. ${p.obj}` : '') }), est,
-        el('h3', { textContent: 'Conversación de Claude' }), chat, el('small', { textContent: 'Si la pones, el play copia el texto y abre esa conversación para que lo pegues. Vacía, abre una nueva con el texto ya escrito.' }), el('label', { className: 'enapp' }, app, 'En este equipo, abrir en la app de escritorio de Claude'),
+        el('h3', { textContent: 'Conversación de Claude' }), chat, el('small', { textContent: 'El play abre un chat nuevo con todo escrito y le indica esta conversación como referencia. Claude no permite escribir desde fuera en una ya empezada: para seguir en ella, abre la tarea y usa «Copiar y abrir su conversación».' }), el('label', { className: 'enapp' }, app, 'En este equipo, abrir en la app de escritorio de Claude'),
         p.tiene ? el('h3', { textContent: 'Lo que ya tiene' }) : null, p.tiene ? el('p', { textContent: p.tiene }) : null, Array.isArray(p.obras) ? el('h3', { textContent: 'Obras' }) : null, Array.isArray(p.obras) ? el('p', { textContent: p.obras.join(', ') }) : null)))));
   panel.dataset.p = p.id; if (!panel.open) panel.showModal(); panel.scrollTop = y;
   if (foco) { const q = panel.querySelector(`[data-f="${foco}"]`); q?.focus({ preventScroll: true }); if (cur && q?.setSelectionRange) q.setSelectionRange(...cur); }
