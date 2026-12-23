@@ -18,13 +18,13 @@ jobs:
     env:
       DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Comprobar secreto
         run: test -n "$DATA_TOKEN" || { echo "Falta el secreto DATA_TOKEN; nada que hacer."; exit 0; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: env.DATA_TOKEN != ''
         with: { repository: z115666/cyber-roadmap-data, token: "${{ secrets.DATA_TOKEN }}", path: data }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         if: env.DATA_TOKEN != ''
         with: { python-version: "3.12" }
       - name: UNIR (iCal)
