@@ -51,3 +51,6 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [x] Vista «Enfoque», la inicial: una sola tarea a la vista y el resto a un clic
 - [x] Panel de proyecto en una columna: ahora, los tres siguientes y lo demás plegado
 - [x] Envío a una conversación existente: primero copia y confirma, después abre
+
+## v3.7.0 (23-dic-2026)
+- [x] Extensión propia para escribir la tarea en la conversación vinculada de Claude (`extension/`), con prueba de extremo a extremo

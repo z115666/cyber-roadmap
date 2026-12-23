@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Cyber Roadmap: puente con Claude",
+  "version": "1.0.0",
+  "description": "Escribe en la conversación vinculada de Claude la tarea que envías desde Cyber Roadmap. Nunca la envía sola.",
+  "icons": { "128": "icono.png" },
+  "content_scripts": [
+    { "matches": ["https://z115666.github.io/cyber-roadmap/*"], "js": ["aviso.js"], "run_at": "document_start" },
+    { "matches": ["https://claude.ai/*"], "js": ["escribe.js"], "run_at": "document_start" }
+  ]
+}
