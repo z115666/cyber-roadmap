@@ -1,0 +1,36 @@
+# Avisa (no bloquea nada) cuando cambia un fichero que da órdenes a una IA o que las IAs y los robots ejecutan.
+# Usa una sola incidencia: si sigue abierta, añade un comentario. Se cierra tras revisar el cambio.
+name: Vigilante de instrucciones
+on:
+  push:
+    branches: [main]
+    paths: ["**/AGENTS.md", "**/CLAUDE.md", "**/GEMINI.md", "**/SKILL.md", ".claude/**", ".agents/**", ".cursor/**", ".github/**", "scripts/**", "extension/**", "tests/opsec_guard.sh"]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  avisar:
+    if: github.repository == 'z115666/cyber-roadmap'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Apuntar el cambio en la incidencia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTES: ${{ github.event.before }}
+          AHORA: ${{ github.sha }}
+          AUTOR: ${{ github.actor }}
+        run: |
+          titulo='Revisar: han cambiado ficheros que dan órdenes a las IAs'
+          git cat-file -e "$ANTES^{commit}" 2>/dev/null || ANTES="$AHORA~1"
+          {
+            printf '@%s, revisa este cambio. Si no lo reconoces, no uses ninguna IA en este repositorio hasta aclararlo.\n\n' "$GITHUB_REPOSITORY_OWNER"
+            printf 'Subido con la cuenta `%s`: https://github.com/%s/compare/%s...%s\n\n```\n' "$AUTOR" "$GITHUB_REPOSITORY" "$ANTES" "$AHORA"
+            git diff --name-status "$ANTES" "$AHORA" -- ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/GEMINI.md' ':(glob)**/SKILL.md' .claude .agents .cursor .github scripts extension tests/opsec_guard.sh | tr -d '`' | head -50
+            printf '```\n'
+          } > /tmp/aviso.md
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --author 'app/github-actions' --json number,title --jq "map(select(.title==\"$titulo\"))[0].number // empty")
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$GITHUB_REPOSITORY" -F /tmp/aviso.md
+          else gh issue create -R "$GITHUB_REPOSITORY" --title "$titulo" -F /tmp/aviso.md --assignee "$GITHUB_REPOSITORY_OWNER"; fi
