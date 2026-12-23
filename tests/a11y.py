@@ -39,7 +39,7 @@ try:
             ctx.route("https://api.github.com/**", api)
             pg = ctx.new_page()
             pg.goto(BASE)
-            pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST');
+            pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TEST');
                            localStorage.setItem('tai_temario_check', JSON.stringify({'I-1': Date.now()}));
                            localStorage.setItem('tai_hist', JSON.stringify([{tit:'t', fecha: Date.now(), nota: 80}]));""")
             for v in ["hoy", "linea", "sello", "baraja", "semana", "unir", "tai", "ruta", "proy", "cv", "tarjetas"]:

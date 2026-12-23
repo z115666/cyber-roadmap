@@ -18,7 +18,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as t:
     c = p.chromium.launch_persistent_context(t, headless=True, channel="chromium", service_workers="block", args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
     c.route(APP + "**", app); c.route("https://api.github.com/**", api); c.route("https://claude.ai/**", claude)
     if ED: c.route("https://claude.ai/ed.js", lambda r, q: r.fulfill(status=200, content_type="text/javascript", body=open(ED, "rb").read()))
-    g = c.new_page(); fallos = []; g.on("pageerror", lambda e: fallos.append(str(e))); g.goto(APP); g.evaluate("localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST')")
+    g = c.new_page(); fallos = []; g.on("pageerror", lambda e: fallos.append(str(e))); g.goto(APP); g.evaluate("localStorage.setItem('cyberRoadmap.token','github_pat_TEST')")
     def play():
         g.goto(APP + "#proy"); g.reload(); g.wait_for_timeout(1500); g.locator('[data-id="p1"] .kt').click(); g.wait_for_timeout(300)
         with c.expect_page() as n: g.locator('.paso button[title="Enviar a Claude"]').click()

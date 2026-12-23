@@ -30,7 +30,7 @@ try:
             pg.on("pageerror", lambda e: errores.append(f"pageerror: {e}"))
             pg.on("console", lambda m: m.type == "error" and "409" not in m.text and errores.append(f"console: {m.text}"))
             pg.goto(BASE)
-            pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TESTTESTTESTTESTTESTTEST');
+            pg.evaluate("""localStorage.setItem('cyberRoadmap.token','github_pat_TEST');
                            localStorage.setItem('tai_temario_check', JSON.stringify({'I-1': Date.now()}));
                            localStorage.setItem('tai_hist', JSON.stringify([{tit:'t', fecha: Date.now(), nota: 80}]));""")
             for v in ["hoy", "semana", "proy", "unir", "tai", "ruta", "cv"]:
