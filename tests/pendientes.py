@@ -15,4 +15,6 @@ with tempfile.TemporaryDirectory() as t:
     assert "añadidas: 1" in run("- base\n- MÍA\n- Nueva ||| Haz esto\n- nueva\n", "anadir", "p").stdout, "duplica tareas"
     d = json.load(open(t + "/data.json")); assert d["estado"] == est and d["perfil"]["pendientes"]["p"][0]["q"] == "Haz esto"
     assert "marcadas: 1" in run("Nueva", "hecho", "p").stdout and "Nueva" not in run("", "lista", "p").stdout and run("x", "anadir", "zz").returncode
+    assert run("", "nuevo", "otra-app", "Otra app", "Para probar", "yo/otra").returncode == 0 and "añadidas: 1" in run("Tarea", "anadir", "otra-app").stdout
+    assert all(run("", "nuevo", *x).returncode for x in [("otra-app", "Z", "o"), ("dos", "otra APP", "o"), ("Mal Id", "Y", "o"), ("tres", "T", "o", "sin-barra")]), "admite altas repetidas o no válidas"
 print("✅ pendientes: correcto")

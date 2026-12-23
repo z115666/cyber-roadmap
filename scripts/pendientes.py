@@ -4,6 +4,7 @@
                                              (perfil.proyectos[].fuentes = [{repo, ruta, desde?}])
   python pendientes.py anadir PROYECTO < f   añade una tarea por línea; «tarea ||| prompt» si lleva prompt para Claude
   python pendientes.py hecho PROYECTO < f    marca como hechas las tareas que coincidan con cada línea
+  python pendientes.py nuevo ID "Título" "Objetivo" [repo]   da de alta un proyecto (entra como secundario)
   python pendientes.py lista [PROYECTO]      proyectos disponibles, o tareas abiertas de uno
 
 Se ejecuta en la carpeta de data.json. `repos` solo muestra recuentos: corre en un repositorio público.
@@ -64,6 +65,11 @@ def main(a):
         for k, t, o in filas:
             if not no.get(k) and not bk.get(k, o): print("-", ed.get("ed", {}).get(k, {}).get("t", t))
         return
+    elif que == "nuevo" and len(a) in (4, 5):
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a[1]): sys.exit("El identificador va en minúsculas, con números y guiones")
+        if a[1] in ids or norma(a[2]) in {norma(p["t"]) for p in ids.values()}: sys.exit("Ese proyecto ya existe. Usa: lista")
+        if len(a) == 5 and not re.fullmatch(r"[\w.-]+/[\w.-]+", a[4]): sys.exit("El repositorio va como usuario/nombre")
+        pf.setdefault("proyectos", []).append({"id": a[1], "t": a[2][:80], "tipo": "app", "estado": "secundario", "prio": 3, "obj": a[3][:300], **({"repo": a[4]} if len(a) == 5 else {})}); print("proyecto creado:", a[1])
     elif que in ("anadir", "hecho") and len(a) > 1:
         if a[1] not in ids: sys.exit("No existe ese proyecto. Usa: lista")
         l, n = pen.setdefault(a[1], []), 0; ex = d.get("estado", {}).get("proy", {}).get(a[1], {}).get("extra", [])
