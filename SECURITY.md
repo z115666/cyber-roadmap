@@ -17,4 +17,4 @@ Para avisar de un fallo, usa **Security → Report a vulnerability** si está di
 
 ## Volver atrás
 
-Cada versión tiene su etiqueta (`vX.Y.Z`). `git revert` del cambio y subir; los datos viven aparte y no se tocan.
+Cada versión se identifica por su número (`vX.Y.Z`) en el mensaje del commit. `git revert` del cambio y subir; los datos viven aparte y no se tocan.
