@@ -6,7 +6,7 @@ const sumi = () => dibujo(SUMI, 'sumi', '0 0 1000 1000', 'matrix(1 0 0 -1 0 880)
 const mayus = s => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n, uno, varios) => n === 1 ? uno : varios;
 
-export const PIELES = [['clasica', 'Clásica'], ['linea', 'La línea'], ['sello', 'El sello'], ['baraja', 'La baraja']];
+export const PIELES = [['enfoque', 'Enfoque'], ['clasica', 'Clásica'], ['linea', 'La línea'], ['sello', 'El sello'], ['baraja', 'La baraja']];
 export const escena = (piel, c) => ({ linea, sello, baraja })[piel]?.(c) || null;
 
 function botonTiempo(c, x) {
@@ -14,6 +14,25 @@ function botonTiempo(c, x) {
   b.onclick = () => c.tiempo(x); return b;
 }
 const limpio = t => t.replace(/ · /g, ', '), titulo = (c, x) => x.url ? c.link(x.url, limpio(x.t)) : limpio(x.t);
+
+// ───────────── 0. Enfoque: una sola tarea a la vista ─────────────
+let fila = [], filaDia = '';
+export function enfoque(c) {
+  const { el } = c, d = c.iso(new Date()), ahora = new Date().getHours() * 60 + new Date().getMinutes(); if (filaDia !== d) { fila = []; filaDia = d; }
+  // Una clase o cita que aún no toca no compite por tu atención: se recuerda abajo hasta media hora antes
+  const cita = x => { const m = /^(?:Clase )?(\d{2}):(\d{2})/.exec(x.t); return m && +m[1] * 60 + +m[2] - ahora > 30 ? m[1] + ':' + m[2] : ''; };
+  const vivas = c.tareas.filter(x => !x.hecha), citas = vivas.filter(cita), listas = vivas.filter(x => !cita(x)), n = c.tareas.length, ok = n - vivas.length;
+  fila = [...fila.filter(k => listas.some(x => x.k === k)), ...listas.map(x => x.k).filter(k => !fila.includes(k))];
+  const top = listas.find(x => x.k === fila[0]), cola = fila.slice(1).map(k => listas.find(x => x.k === k)), corre = top && c.corre === top.k;
+  const recuerda = citas.length ? el('p', { className: 'enf-cita', textContent: citas.map(x => limpio(x.t)).join('. ') }) : null, avance = el('p', { className: 'enf-av', textContent: `${ok} de ${n} hechas hoy` });
+  if (!top) return el('section', { className: 'enf' }, ...[avance, el('h2', { textContent: citas.length ? 'Nada más hasta la próxima cita' : 'Ya está todo por hoy' }), el('p', { textContent: 'Descansa: lo de mañana se prepara solo.' }), recuerda].filter(Boolean));
+  const go = el('button', { className: 'pri' }, c.icon(corre ? 'stop' : 'play'), corre ? 'Parar' : 'Empezar 25 min'); go.onclick = () => c.tiempo(top);
+  const si = el('button', {}, c.icon('check'), 'Hecha'); si.onclick = () => c.marcar(top, true);
+  const no = el('button', { textContent: 'Luego', disabled: !cola.length }); no.onclick = () => { fila.push(fila.shift()); c.pinta(); };
+  const elige = x => { const b = el('button', { className: 'enf-otra' }, el('span', { textContent: limpio(x.t) })); b.onclick = () => { fila = [x.k, ...fila.filter(k => k !== x.k)]; c.pinta(); scrollTo(0, 0); }; return b; };
+  return el('section', { className: 'enf' }, ...[avance, el('h2', {}, titulo(c, top)), top.sub ? el('p', { className: 'enf-sub', textContent: limpio(top.sub) }) : null, el('div', { className: 'row' }, go, si, no), recuerda,
+    cola.length ? el('details', { className: 'mas' }, el('summary', { textContent: `Ver las otras ${cola.length}` }), ...cola.map(elige)) : null].filter(Boolean));
+}
 
 // ───────────── 1. La línea: plano de metro hasta los exámenes ─────────────
 let diaTren = 0;

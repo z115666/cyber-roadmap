@@ -38,6 +38,12 @@ try:
                 assert pg.locator("#view").inner_text().strip(), f"vista vacía: {v}"
             pg.goto(BASE + "#hoy"); pg.reload(); pg.wait_for_timeout(1200)
             assert pg.locator(".aviso").count() >= 1, "no aparece el aviso del BOE"
+            # Enfoque es la vista inicial: una sola tarea, y «Luego» y «Hecha» pasan a otra
+            assert pg.locator(".enf h2").count() == 1 and not pg.locator(".aviso").first.is_visible(), "Enfoque no abre limpio"
+            u = pg.locator(".enf h2").inner_text(); pg.get_by_role("button", name="Luego", exact=True).click(); pg.wait_for_timeout(200)
+            assert pg.locator(".enf h2").inner_text() != u, "«Luego» no pasa de tarea"
+            v0 = pg.locator(".enf-av").inner_text(); pg.locator(".enf .row button", has_text="Hecha").click(); pg.wait_for_timeout(300); assert pg.locator(".enf-av").inner_text() != v0, "Enfoque no marca la tarea"
+            pg.locator("summary", has_text="Cambiar de vista").click(); pg.get_by_role("button", name="Clásica", exact=True).click(); pg.wait_for_timeout(700)
             assert "Entrega de prueba" in pg.content(), "no se aplican las entregas privadas"
             pg.locator("label.task input").first.click(); pg.wait_for_timeout(3500)
             assert "Sincronizado" in pg.locator("#sync").inner_text(), "la sincronización no termina tras el 409"
@@ -69,19 +75,30 @@ try:
                 pg.mouse.move(z["x"] + 90, z["y"] + 30, steps=15); pg.wait_for_timeout(300); pg.mouse.up(); pg.wait_for_timeout(700)
                 assert pg.locator('.klist[data-e="secundario"] [data-id="escritos"]').count() == 1, "el arrastre no mueve la tarjeta"
             pg.locator('[data-id="escritos"] .kt').click(); pg.locator(".panel label.task input").first.click(); pg.wait_for_timeout(300)
-            assert "1 de 3" in pg.locator(".panel").inner_text(), "el panel no cuenta los pasos"
+            assert "Hechos (1)" in pg.locator(".panel").inner_text(), "el panel no cuenta los pasos"
             # Tareas largas sin recorte, lista pegada, prompt y envío a Claude
             largo = "Cambios del tráiler " + "con mucho detalle " * 60 + "FIN"
             pg.locator('[data-f="nuevo"]').fill(largo); pg.locator(".nuevo button").click(); pg.wait_for_timeout(200)
             pg.locator('[data-f="nuevo"]').fill("- Paso A\n- [ ] Paso B"); pg.locator(".nuevo button").click(); pg.wait_for_timeout(200)
-            assert "1 de 6" in pg.locator(".panel").inner_text() and pg.locator(".paso", has_text="Paso B").count() == 1, "la lista pegada no crea un paso por línea"
+            assert "Más adelante (2)" in pg.locator(".panel").inner_text() and pg.locator(".paso", has_text="Paso B").count() == 1, "la lista pegada no crea un paso por línea"
             pg.evaluate("() => { window.__u = []; window.open = u => { window.__u.push(u); return null; }; }")
             pg.locator(".paso", has_text="Cambios del tráiler").locator(".ptxt").click(); pg.locator('.pedit textarea').nth(1).fill("Prompt de prueba & más"); pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300)
             from urllib.parse import urlparse, parse_qs
             u = pg.evaluate("window.__u[0]"); q = parse_qs(urlparse(u).query)["q"][0]
             assert u.startswith("https://claude.ai/new?") and "FIN" in q and "Prompt de prueba & más" in q, "el envío a Claude pierde texto"
             assert pg.locator(".pedit textarea").nth(1).input_value() == "Prompt de prueba & más", "no se guarda el prompt"
-            pg.get_by_role("button", name="Quitar").click(); pg.wait_for_timeout(200); assert "1 de 5" in pg.locator(".panel").inner_text(), "no se quita el paso"
+            # Con conversación propia: copia antes de abrir, y no abre nada hasta tener el texto copiado
+            pg.evaluate("() => { window.__c = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__c.push([t, window.__u.length]); } } }); }")
+            pg.locator("summary", has_text="Estado y conversación").click()
+            pg.locator('[data-f="chat"]').fill("https://claude.ai/chat/abc-123"); pg.locator('[data-f="chat"]').press("Tab"); pg.wait_for_timeout(200)
+            pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300); assert "Texto copiado" in pg.locator(".envio").inner_text()
+            assert pg.evaluate("window.__u.length") == 1 and "Prompt de prueba" in pg.evaluate("window.__c[0][0]"), "abre la conversación antes de copiar"
+            pg.get_by_role("button", name="Abrir la conversación").click(); pg.wait_for_timeout(200); assert pg.evaluate("window.__u[1]") == "https://claude.ai/chat/abc-123"
+            # Si el navegador rechaza los dos métodos, el texto queda a la vista y seleccionado
+            pg.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('no'); }; document.execCommand = () => false; }")
+            pg.locator(".pedit .pri").click(); pg.wait_for_timeout(300); assert "no me ha dejado copiar" in pg.locator(".envio").inner_text()
+            pg.get_by_role("button", name="Cancelar").click(); pg.wait_for_timeout(100)
+            pg.get_by_role("button", name="Quitar").click(); pg.wait_for_timeout(200); assert "Más adelante (1)" in pg.locator(".panel").inner_text(), "no se quita el paso"
             assert pg.locator(".paso", has_text="Volcada").count() == 1, "no llegan los pendientes de las conversaciones"
             pg.keyboard.press("Escape"); pg.keyboard.press("Control+k"); pg.keyboard.type("Idea de prueba"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
             assert pg.locator(".entrada", has_text="Idea de prueba").count() == 1, "la captura rápida no llega a la bandeja"

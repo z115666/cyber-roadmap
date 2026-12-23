@@ -46,7 +46,7 @@ try:
                 piel = {"linea": "La línea", "sello": "El sello", "baraja": "La baraja"}.get(v)
                 pg.goto(BASE + "#" + ("hoy" if piel else "unir" if v == "tarjetas" else v)); pg.reload(); pg.wait_for_timeout(900)
                 pg.evaluate("scrollTo({ top: 0, behavior: 'instant' })")
-                if piel: pg.get_by_role("button", name=piel, exact=True).click(); pg.wait_for_timeout(500)
+                if piel: (pg.locator("summary", has_text="Cambiar de vista").count() and pg.locator("summary", has_text="Cambiar de vista").click()); pg.get_by_role("button", name=piel, exact=True).click(); pg.wait_for_timeout(500)
                 if v == "baraja" and vp["width"] < 700: pg.evaluate("scrollTo({ top: 1e6, behavior: 'instant' })"); pg.wait_for_timeout(200)  # la barra inferior no debe tapar la mano
                 if v == "proy": pg.locator("[data-id=\"p1\"] .kt").click(); pg.wait_for_timeout(300); pg.locator(".ptxt").first.click(); pg.wait_for_timeout(300)  # panel con un paso abierto
                 if v == "tarjetas": pg.get_by_role("button", name="Repasar lo de hoy").click(); pg.locator(".mver").click(); pg.wait_for_timeout(400)

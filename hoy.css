@@ -174,3 +174,14 @@ details.mas summary{cursor:pointer;min-height:48px;display:flex;align-items:cent
   .ba-mano{padding-inline:12px}.ba-mano span{display:none}.ba-mano{height:132px;padding-top:8px}.ba-mano button{align-items:center;height:92px;margin:0 1px;padding:8px 2px;transform:translateY(var(--y))}
 }
 @media (prefers-reduced-motion:reduce){.golpe,.tiembla{animation:none}.piel *{transition:none!important}::view-transition-old(escena),::view-transition-new(escena){animation:none}}
+
+/* Enfoque: una sola tarea a la vista */
+.enf{max-width:680px;margin:clamp(24px,9vh,88px) auto 40px}
+.enf h2{font-size:clamp(28px,5vw,44px);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance;margin:12px 0 8px}
+.enf h2 a{color:inherit;text-decoration-thickness:2px;text-underline-offset:6px}
+.enf-av,.enf-sub,.enf-cita{color:var(--mut);margin:0}.enf-sub{font-size:17px}
+.enf .row{margin:28px 0}.enf .row button{min-height:52px;padding:0 24px;font-size:16px}
+.enf-cita{padding-top:4px;margin-bottom:16px}
+.enf-otra{display:block;width:100%;min-height:48px;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 4px;font-weight:400;cursor:pointer}
+.enf-otra:hover{background:var(--s1)}
+.enf-pie{max-width:680px;margin:0 auto}.enf-pie .mas summary{font-weight:400;color:var(--mut)}

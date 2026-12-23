@@ -1,12 +1,12 @@
 import { DATA_VERSION, ITEMS, TASKS, PROJECTS, UNIR, TAI, TAI_TEMAS } from './data.js';
-import { PIELES, escena } from './hoy.js';
+import { PIELES, escena, enfoque } from './hoy.js';
 import { anillo, columnas, linea } from './graficos.js';
 import { crearTarjetas } from './tarjetas.js';
 import { pullTarjetas, getToken, getRepo, setToken, clearToken, pull, push, readTaiCampus, DEFAULT_REPO } from './sync.js';
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.5.0';
+const VERSION = '3.6.0';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
@@ -270,7 +270,7 @@ const LARGO = 8000; // tope por texto: solo protege el tamaño del archivo de da
 // Pasos de un proyecto: los del perfil, los tuyos y los que vuelcan los robots y las conversaciones (perfil.pendientes).
 // `ed` guarda tus cambios de texto y tu prompt, `no` los que has quitado y `env` cuándo se mandó cada uno a Claude.
 const pasos = p => { const x = st.proy[p.id] || {}, ed = x.ed || {}, no = x.no || {};
-  return [...(p.backlog || []).map((t, i) => ({ k: String(i), t })), ...(x.extra || []).map((t, i) => ({ k: 'x' + i, t })),
+  return [...(x.extra || []).map((t, i) => ({ k: 'x' + i, t })), ...(p.backlog || []).map((t, i) => ({ k: String(i), t })),
     ...(PEND[p.id] || []).map(q => ({ k: 'c' + q.k, t: q.t, q: q.q || '', g: q.g || '', o: q.o, f: q.f, ok: !!q.ok }))]
     .filter(q => !no[q.k]).map(q => ({ ...q, ...(ed[q.k] || {}) })); };
 const pasoOk = (p, x) => st.proy[p.id]?.bk?.[x.k] ?? !!x.ok;
@@ -355,13 +355,28 @@ const enApp = () => { try { return localStorage.getItem('cyberRoadmap.enApp') ==
 const CHAT = /^https:\/\/claude\.ai\/[\w\-/]+$/;
 const paraClaude = (p, x) => [`Proyecto: ${p.t}`, p.repo ? `Repositorio: ${p.repo}` : '', `Tarea: ${x.t.trim()}`, '', x.q?.trim() || 'Revisa cómo está ahora, dime el plan en pocas líneas y empieza. Trabaja en ciclo PDCA, con QA y la versión anterior a mano por si hay que revertir.', '',
   'Al terminar, apunta en mi Cyber Roadmap lo que quede pendiente con la skill volcar-pendientes. Si no la tienes, dame la lista con «- » delante de cada tarea para pegarla.'].filter((l, i, a) => l || a[i - 1]).join('\n');
-function aClaude(p, x, nueva) {
-  const txt = paraClaude(p, x), chat = !nueva && CHAT.test(st.proy[p.id]?.chat || '') ? st.proy[p.id].chat : '', cabe = txt.length <= 13500;
-  navigator.clipboard?.writeText(txt).catch(() => {});
-  let u = chat || 'https://claude.ai/new' + (cabe ? '?q=' + encodeURIComponent(txt) : '');
-  if (enApp() && (!chat || /ai\/(chat|project)\//.test(chat))) { u = u.replace('https:', 'claude:'); el('a', { href: u }).click(); } else window.open(u, '_blank', 'noopener');
-  toast(chat || !cabe ? 'Copiado: pégalo en Claude con Ctrl+V' : 'Abierto en Claude: revisa y pulsa Intro');
-  setP(p.id, { env: { ...(st.proy[p.id]?.env || {}), [x.k]: today() } });
+// Copia con la página todavía en primer plano. El respaldo síncrono cubre los navegadores que rechazan el portapapeles moderno.
+async function copiar(txt, dentro = document.body) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch { /* respaldo */ }
+  const t = el('textarea', { value: txt, className: 'sr', 'aria-hidden': 'true' }); dentro.append(t); t.select(); let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* sin permiso */ } t.remove(); return ok;
+}
+const abreClaude = u => { if (enApp() && /ai\/(new|chat|project)\b/.test(u)) el('a', { href: u.replace('https:', 'claude:') }).click(); else window.open(u, '_blank', 'noopener'); };
+const envio = el('dialog', { className: 'envio', 'aria-label': 'Enviar a Claude' }); document.body.append(envio);
+envio.addEventListener('click', ev => { if (ev.target === envio) envio.close(); });
+async function aClaude(p, x) {
+  const txt = paraClaude(p, x), cabe = txt.length <= 13500, chat = CHAT.test(st.proy[p.id]?.chat || '') ? st.proy[p.id].chat : '', nueva = 'https://claude.ai/new' + (cabe ? '?q=' + encodeURIComponent(txt) : '');
+  const hecho = () => { envio.close(); setP(p.id, { env: { ...(st.proy[p.id]?.env || {}), [x.k]: today() } }); };
+  if (!chat && cabe) { abreClaude(nueva); hecho(); return toast('Abierto en Claude: revisa y pulsa Intro'); }
+  // Claude no deja escribir desde fuera en una conversación ya empezada: primero se copia y, con el texto asegurado, se abre
+  const tx = el('textarea', { value: txt, readOnly: true, rows: 7, 'aria-label': 'Texto para Claude' }), est = el('p', { role: 'status', textContent: 'Copiando el texto…' });
+  const ab = el('button', { className: 'pri' }, icon('play'), chat ? 'Abrir la conversación' : 'Abrir Claude'); ab.onclick = () => { abreClaude(chat || nueva); hecho(); };
+  const nv = chat && cabe ? el('button', { textContent: 'Mejor en una nueva, ya escrito' }) : null; if (nv) nv.onclick = () => { abreClaude(nueva); hecho(); };
+  const no = el('button', { textContent: 'Cancelar' }); no.onclick = () => envio.close();
+  envio.replaceChildren(el('h2', { textContent: chat ? 'Enviar a la conversación del proyecto' : 'Enviar a Claude' }), est, tx, el('div', { className: 'row' }, ...[ab, nv, no].filter(Boolean)));
+  if (!envio.open) envio.showModal(); ab.focus();
+  const ok = await copiar(txt, envio); est.textContent = ok ? 'Texto copiado. Abre la conversación, haz clic donde se escribe y pega con Ctrl+V.' : 'El navegador no me ha dejado copiar. Copia el texto de abajo con Ctrl+C y pégalo en la conversación.';
+  if (!ok) { tx.focus(); tx.select(); } else ab.focus();
 }
 function pasoFila(p, x) {
   const ok = pasoOk(p, x), ab = pasoAb === x.k, cb = el('input', { type: 'checkbox', checked: ok, 'aria-label': 'Hecho: ' + x.t.slice(0, 80) }); cb.dataset.f = 'b' + x.k;
@@ -375,11 +390,10 @@ function pasoFila(p, x) {
     const ed = c => { anota(p.id, { ed: { ...(st.proy[p.id]?.ed || {}), [x.k]: { t: x.t, q: x.q || '', ...(st.proy[p.id]?.ed?.[x.k] || {}), ...c } } }); if (c.t !== undefined) tt.textContent = c.t; };
     const sig = el('button', { textContent: 'Poner como siguiente' }); sig.onclick = () => { setP(p.id, { next: tt.textContent }); toast('Es tu siguiente acción'); };
     const env2 = el('button', { className: 'pri' }, icon('play'), 'Enviar a Claude'); env2.onclick = go.onclick;
-    const nue = CHAT.test(st.proy[p.id]?.chat || '') ? el('button', { textContent: 'En una conversación nueva' }) : null; if (nue) nue.onclick = () => aClaude(p, { ...x, ...(st.proy[p.id]?.ed?.[x.k] || {}) }, true);
     const fuera = el('button', { textContent: 'Quitar' }); fuera.onclick = () => { pasoAb = null; setP(p.id, { no: { ...(st.proy[p.id]?.no || {}), [x.k]: true } }); toast('Quitado. Puedes recuperarlo abajo'); };
     fila.append(el('div', { className: 'pedit' }, el('h3', { textContent: 'Tarea' }), area('et' + x.k, x.t, 'Qué hay que hacer', 'Texto de la tarea', v => ed({ t: v }), 2),
       el('h3', { textContent: 'Prompt para Claude' }), area('eq' + x.k, x.q || '', 'Opcional. Si lo dejas vacío, se envía la tarea con el nombre del proyecto y tu forma de trabajar', 'Prompt para Claude', v => ed({ q: v }), 4),
-      el('div', { className: 'row' }, ...[env2, nue, sig, fuera].filter(Boolean))));
+      el('div', { className: 'row' }, env2, sig, fuera)));
   }
   return fila;
 }
@@ -392,9 +406,11 @@ function pintarPanel() {
   const nx = area('next', p.next || '', 'Un paso concreto que puedas empezar ya', 'Siguiente acción', v => anota(p.id, { next: v }), 2);
   const foc = el('button', { className: 'pri' }, icon('play'), 'Empezar 25 min'); foc.onclick = () => { panel.close(); if (st.timer?.k !== 'proy:' + p.id) toggleTimer('proy:' + p.id, 'Proyectos', p.t); };
   const hecha = el('button', {}, icon('check'), 'Hecha'); hecha.onclick = () => { if (!nx.value.trim()) return; setDone('pa:' + p.id + ':' + Date.now().toString(36), true); const q = pasos(p).find(x => !pasoOk(p, x) && x.t !== nx.value); toast(q ? 'Hecha. Te propongo el siguiente paso' : 'Hecha'); setP(p.id, { next: q ? q.t : '' }); };
-  const ps = pasos(p), faltan = ps.filter(x => !pasoOk(p, x)), hechos = ps.filter(x => pasoOk(p, x)), lista = []; let g = '';
-  for (const x of faltan) { const y = x.k[0] === 'c' ? x.g || 'De tus conversaciones' : ''; if (y !== g) { g = y; lista.push(el('h4', { textContent: y })); } lista.push(pasoFila(p, x)); }
-  const nv = area('nuevo', borrador, 'Escribe una tarea, tan larga como quieras. Si pegas una lista con guiones, se crea un paso por línea', 'Nuevo paso', () => {}, 3);
+  const ps = pasos(p), faltan = ps.filter(x => !pasoOk(p, x)), hechos = ps.filter(x => pasoOk(p, x)), resto = []; let g = '';
+  const ya = faltan.filter(x => x.t !== p.next), luego = ya.slice(0, 3); // a la vista, solo los tres siguientes
+  for (const x of ya.slice(3)) { const y = x.k[0] === 'c' ? x.g || 'De tus conversaciones' : ''; if (y !== g) { g = y; resto.push(el('h4', { textContent: y })); } resto.push(pasoFila(p, x)); }
+  const nv = area('nuevo', borrador, 'Añadir una tarea', 'Nueva tarea', () => {}, 1); 
+  nv.title = 'Tan larga como quieras. Si pegas una lista con guiones, se crea un paso por línea';
   const fn = el('form', { className: 'nuevo' }, nv, el('div', { className: 'row' }, el('button', { textContent: 'Añadir' })));
   fn.onsubmit = ev => { ev.preventDefault(); const v = nv.value.trim(); if (!v) return; const li = v.split('\n').filter(l => l.trim()), varios = li.length > 1 && li.every(l => /^\s*[-*•]\s/.test(l)); nv.value = '';
     setP(p.id, { extra: [...(st.proy[p.id]?.extra || []), ...(varios ? li.map(l => l.replace(/^\s*[-*•]\s+(\[[ x]\]\s*)?/, '')) : [v])] }); toast(varios ? `${li.length} pasos añadidos` : 'Paso añadido'); };
@@ -404,18 +420,19 @@ function pintarPanel() {
   chat.onchange = () => { const v = chat.value.trim().split(/[?#]/)[0]; if (v && !CHAT.test(v)) return toast('Pega un enlace de claude.ai'); setP(p.id, { chat: v }); };
   const app = el('input', { type: 'checkbox', checked: enApp() }); app.dataset.f = 'app'; app.onchange = () => { try { localStorage.setItem('cyberRoadmap.enApp', app.checked ? '1' : ''); } catch { /* sin almacenamiento */ } };
   const nq = Object.keys(st.proy[p.id]?.no || {}).length, rec = nq ? el('button', { textContent: nq === 1 ? 'Recuperar el paso quitado' : `Recuperar ${nq} pasos quitados` }) : null; if (rec) rec.onclick = () => setP(p.id, { no: {} });
-  const plegado = hechos.length ? el('details', { className: 'hechos', open: panel.dataset.p === p.id && !!panel.querySelector('.hechos')?.open }, el('summary', { textContent: `Hechos (${hechos.length})` }), ...hechos.map(x => pasoFila(p, x))) : null;
-  panel.style.setProperty('--tc', col); panel.classList.toggle('max', !!st.cfg.panelMax); const y = panel.scrollTop;
-  const n = (...a) => a.filter(Boolean);
+  const abre = c => panel.dataset.p === p.id && !!panel.querySelector('.' + c)?.open, pliega = (c, t, ...h) => el('details', { className: 'pliega ' + c, open: abre(c) || h.some(n => n.classList?.contains('ab')) }, el('summary', { textContent: t }), ...h);
+  panel.style.setProperty('--tc', col); panel.classList.toggle('max', !!st.cfg.panelMax); const y = panel.scrollTop, n = (...a) => a.filter(Boolean);
   panel.replaceChildren(
-    el('div', { className: 'row ptop' }, el('span', { className: 'kic' }, icon(ic)), el('small', { className: 'grow', textContent: tipo + (p.fecha ? `, para el ${p.fecha}` : '') }), max, close),
-    el('h2', {}, p.url ? link(p.url, p.t) : p.t), ...n(p.obj ? el('p', { textContent: p.obj }) : null),
-    el('div', { className: 'pcols' },
-      el('div', { className: 'pcab' }, ...n(est, el('h3', { textContent: 'Siguiente acción' }), nx, el('div', { className: 'row' }, foc, hecha))),
-      el('div', { className: 'ppasos' }, ...n(el('h3', { textContent: b.n ? `Pasos (${b.ok} de ${b.n})` : 'Pasos' }), b.n ? el('div', { className: 'bar' }, el('i', { style: `width:${b.ok / b.n * 100}%` })) : null, fn, ...lista, plegado, rec)),
-      el('div', { className: 'pmas' }, ...n(el('h3', { textContent: 'Notas' }), nota, p.tiene ? el('h3', { textContent: 'Lo que ya tiene' }) : null, p.tiene ? el('p', { textContent: p.tiene }) : null,
-        Array.isArray(p.obras) ? el('h3', { textContent: 'Obras' }) : null, Array.isArray(p.obras) ? el('p', { textContent: p.obras.join(', ') }) : null,
-        el('h3', { textContent: 'Conversación de Claude' }), chat, el('small', { textContent: 'Si la pones, el play abre esa conversación y solo tienes que pegar. Vacía, abre una nueva con el texto ya escrito.' }), el('label', { className: 'enapp' }, app, 'En este equipo, abrir en la app de escritorio de Claude')))));
+    el('div', { className: 'row ptop' }, el('h2', { className: 'grow' }, p.url ? link(p.url, p.t) : p.t), max, close),
+    el('div', { className: 'pcuerpo' }, ...n(
+      el('h3', { textContent: 'Ahora' }), nx, el('div', { className: 'row' }, foc, hecha),
+      luego.length ? el('h3', { textContent: 'Después' }) : null, ...luego.map(x => pasoFila(p, x)), fn,
+      resto.length ? pliega('resto', `Más adelante (${ya.length - 3})`, ...resto) : null,
+      hechos.length || rec ? pliega('hechos', `Hechos (${hechos.length})`, ...hechos.map(x => pasoFila(p, x)), ...n(rec)) : null,
+      pliega('notas', 'Notas', nota),
+      pliega('ajustes', 'Estado y conversación de Claude', ...n(el('small', { textContent: tipo + (p.fecha ? `, para el ${p.fecha}` : '') + (p.obj ? `. ${p.obj}` : '') }), est,
+        el('h3', { textContent: 'Conversación de Claude' }), chat, el('small', { textContent: 'Si la pones, el play copia el texto y abre esa conversación para que lo pegues. Vacía, abre una nueva con el texto ya escrito.' }), el('label', { className: 'enapp' }, app, 'En este equipo, abrir en la app de escritorio de Claude'),
+        p.tiene ? el('h3', { textContent: 'Lo que ya tiene' }) : null, p.tiene ? el('p', { textContent: p.tiene }) : null, Array.isArray(p.obras) ? el('h3', { textContent: 'Obras' }) : null, Array.isArray(p.obras) ? el('p', { textContent: p.obras.join(', ') }) : null)))));
   panel.dataset.p = p.id; if (!panel.open) panel.showModal(); panel.scrollTop = y;
   if (foco) { const q = panel.querySelector(`[data-f="${foco}"]`); q?.focus({ preventScroll: true }); if (cur && q?.setSelectionRange) q.setSelectionRange(...cur); }
 }
@@ -511,7 +528,8 @@ function taskRow(x, parentArea) {
 }
 
 // Vista de Hoy elegida: la clásica o una de las tres pieles de hoy.js, con los mismos datos
-const pielHoy = () => PIELES.some(p => p[0] === st.cfg.hoyVista) ? st.cfg.hoyVista : 'clasica';
+const estrena = () => { if (!st.cfg.enfoque) { st.cfg.enfoque = 1; st.cfg.hoyVista = 'enfoque'; } }; // se aplica una vez; después manda lo que elijas
+const pielHoy = () => PIELES.some(p => p[0] === st.cfg.hoyVista) ? st.cfg.hoyVista : 'enfoque';
 const eligePiel = () => el('div', { className: 'seggroup elige', role: 'group', 'aria-label': 'Aspecto de Hoy' }, ...PIELES.map(([v, t]) => { const on = v === pielHoy(), b = el('button', { className: on ? 'on' : '', textContent: t, 'aria-pressed': String(on) }); b.onclick = () => { if (on) return; st.cfg.hoyVista = v; save(); vt(render); }; return b; }));
 const CORTO = { apt: 'Amenazas (APT)', arq: 'Arquitecturas', mov: 'Móviles', bbdd: 'Bases de datos', wifi: 'Redes wifi' };
 function ponFoto(file) { // se reduce a 560 px y se guarda en el repositorio privado, nunca en el público
@@ -532,6 +550,7 @@ function datosPiel({ out, K, r0 }) {
     foto: /^data:image\/jpeg;base64,/.test(st.foto?.d || '') ? st.foto.d : null, ponFoto };
 }
 function vHoy() {
+  estrena();
   const plan = planHoy(), { m, out } = plan, piel = pielHoy();
   const hechas = Object.keys(st.log[today()] || {}).length;
   const mins = Object.values(st.mins[today()] || {}).reduce((a, b) => a + b, 0);
@@ -548,6 +567,11 @@ function vHoy() {
       const ok = el('button', { className: 'tb', title: 'Marcar como visto', 'aria-label': 'Marcar como visto' }, icon('check')); ok.onclick = () => { st.tasks['aviso:' + v.id] = true; save(); render(); };
       return el('div', { className: 'aviso' }, icon('bell'), el('div', { className: 'grow' }, el('b', { textContent: `${v.fuente} ${v.f}: ` }), link(v.url, v.t)), ok);
     })];
+  if (piel === 'enfoque') { const nov = [...avisos, ...(m === 'normal' ? toca() : [])].filter(Boolean); // una sola cosa a la vista; el resto, a un clic
+    return [el('div', { id: 'clock', className: 'clock' }), enfoque(datosPiel(plan)), el('div', { className: 'enf-pie' },
+      ...(nov.length ? [el('details', { className: 'mas' }, el('summary', { textContent: nov.length === 1 ? '1 aviso' : `${nov.length} avisos` }), ...nov)] : []),
+      el('details', { className: 'mas' }, el('summary', { textContent: 'Reflexión del día' }), hanseiBox(), heat()),
+      el('details', { className: 'mas' }, el('summary', { textContent: 'Cambiar de vista' }), eligePiel()))]; }
   if (piel !== 'clasica') return [eligePiel(), ...avisos, ...(m === 'normal' ? toca() : []), el('div', { id: 'clock', className: 'clock' }), escena(piel, datosPiel(plan)),
     el('details', { className: 'mas' }, el('summary', { textContent: 'Reflexión del día y últimos 14 días' }), hanseiBox(), heat())];
   return [eligePiel(),

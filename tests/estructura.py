@@ -17,6 +17,7 @@ try:
         for vp in [{"width": 1280, "height": 900}, {"width": 375, "height": 812}]:
             pg = b.new_page(viewport=vp)
             pg.goto(BASE + "#hoy"); pg.wait_for_timeout(600)
+            pg.locator("summary", has_text="Cambiar de vista").click(); pg.get_by_role("button", name="Clásica", exact=True).click(); pg.wait_for_timeout(600)
             # Navegación: 6 pestañas en el mismo orden
             expect(pg.locator("nav#tabs")).to_match_aria_snapshot(textwrap.dedent("""
                 - navigation "Secciones":

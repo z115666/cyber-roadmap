@@ -7,7 +7,7 @@ PATRONES = [r"T[ée]cnicos Auxiliares de Inform[áa]tica", r"Gesti[óo]n de Sist
             r"Resoluci[óo]n de 24 de noviembre de 2026", r"Comisi[óo]n Permanente de Selecci[óo]n",
             r"Sistemas y Tecnolog[íi]as de la Informaci[óo]n"]
 # Las administraciones locales y autonómicas usan fechas y fórmulas parecidas: no son esta oposición.
-AJENOS = r"Ayuntamiento|Diputaci[óo]n|Universidad|Cabildo|Consell|Comarca|Mancomunidad|Consorcio|Comunidad (de|Aut)|Junta de|Generalitat|Xunta"
+AJENOS = r"Ayuntamiento|Diputaci[óo]n|Universidad|Cabildo|Consell|Comarca|Mancomunidad|Consorcio|Comunidad (de|Aut)|Junta de|Generalitat|Xunta|personal estatutario|laboral fijo"
 # La fecha sola no basta: ese día firmaron resoluciones muchos organismos. Debe hablar de selección de personal.
 SELECCION = r"proceso(s)? selectivo|pruebas selectivas|Comisi[óo]n Permanente de Selecci[óo]n|oposici[óo]n|ingreso.*Cuerpo|personal funcionario"
 def interesa(t): return any(re.search(p, t, re.I) for p in PATRONES) and bool(re.search(SELECCION, t, re.I)) and not re.search(AJENOS, t, re.I)

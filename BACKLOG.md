@@ -9,7 +9,7 @@ PWA con vistas Hoy, Semana, Grado, TAI, Certificaciones y CV · repositorio de d
 - [ ] Tests de tema del calendario con seguimiento por asignatura.
 - [ ] **Plan por tiempo disponible**: «hoy tengo 2 h» → reparto de pomodoros por prioridades.
 - [ ] **Notificaciones push** (entregas, cierres de test, racha, caducidad del token).
-- [ ] Vista compacta para el móvil (las 3 tareas del día).
+- [x] Vista compacta para el móvil (v3.6.0: Enfoque, una tarea a la vista).
 - [ ] **Radar mensual automático** de cursos gratuitos o con badge (avisos en la app).
 
 ## ✅ Sprint 2.5 — Proyectos
@@ -46,3 +46,8 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 - [x] Tarjetas de repaso con FSRS (ts-fsrs 6.0.1, MIT, alojado en `vendor/`): contenido solo en el repositorio privado, sin conexión y con progreso sincronizado
 - [x] Enlace desde el repaso de Hoy al mazo de cada tema; máximo de 15 nuevas al día
 - [ ] Tarjetas del Tema 2 en adelante, según lleguen los apuntes definitivos
+
+## v3.6.0 (23-dic-2026)
+- [x] Vista «Enfoque», la inicial: una sola tarea a la vista y el resto a un clic
+- [x] Panel de proyecto en una columna: ahora, los tres siguientes y lo demás plegado
+- [x] Envío a una conversación existente: primero copia y confirma, después abre
