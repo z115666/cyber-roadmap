@@ -54,3 +54,7 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 
 ## v3.7.0 (23-dic-2026)
 - [x] Extensión propia para escribir la tarea en la conversación vinculada de Claude (`extension/`), con prueba de extremo a extremo
+
+## v3.8.0 (27-dic-2026)
+- [x] Práctica: Bandit, retos de equipo azul, Starting Point y Agent Breaker en la ruta
+- [x] Plantilla de nota de laboratorio con las dos caras, Red Team y Blue Team (`plantillas/`)

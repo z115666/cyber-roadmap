@@ -1,7 +1,7 @@
 // Catálogo inicial de la ruta. Versión de datos: subir DATA_VERSION al cambiar el catálogo.
 // estado: done | doing | todo | parked   ·   fase: 0 (hecho) 1 (ahora) 2 (año 2) 3 (año 3+) A (aparcado)
 // coste: gratis | bonificable | pago   ·   badge: credly | ms | propio | no
-export const DATA_VERSION = 8;
+export const DATA_VERSION = 9;
 
 export const ITEMS = [
   // ── HECHO ───────────────────────────────────────────
@@ -17,6 +17,10 @@ export const ITEMS = [
   { id:"ms-secure-ai", t:"MS Applied Skills – Secure AI solutions in the cloud", area:"IA · Defensa y Cloud", fase:1, estado:"todo", coste:"gratis", badge:"ms", url:"https://learn.microsoft.com/en-us/credentials/applied-skills/secure-ai-solutions-in-the-cloud/", nota:"Prioridad para el eje ciber + IA.", aporte:"Seguridad de cargas de IA en Azure (Defender for Cloud + Foundry): base práctica de «IA segura»." },
   { id:"htb-academy-soc", t:"HTB Academy – SOC Analyst job-role path (módulos Tier 0 gratis)", area:"Práctica", fase:1, estado:"todo", coste:"gratis", badge:"propio", url:"https://academy.hackthebox.com/", nota:"Prepara el terreno para HTB CDSA en fase 2." },
   { id:"portswigger", t:"PortSwigger Web Security Academy – SQLi, XSS, CSRF, SSRF, Access control", area:"AppSec", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://portswigger.net/web-security", nota:"Ritmo: 2–3 labs/semana. Sin badge, pero cuenta en el perfil público." },
+  { id:"bandit", t:"OverTheWire Bandit – soltura en la terminal de Linux (niveles 0 a 31)", area:"Práctica", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://overthewire.org/wargames/bandit/", nota:"20 minutos, dos veces por semana. Una nota por bloque de niveles.", aporte:"Quita el miedo a la terminal: buscar ficheros, filtrar logs, SSH, setuid, cron y secretos en Git." },
+  { id:"retos-azules", t:"CyberDefenders + Blue Team Labs Online – un incidente al mes (retos gratis)", area:"Blue Team", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://cyberdefenders.org/blueteam-ctf-challenges/", nota:"También en https://blueteamlabs.online/. Los fáciles primero, con el filtro Community.", aporte:"Investigación con evidencia real: línea de tiempo, veredicto y siguiente paso, lo que se pregunta en una entrevista de SOC." },
+  { id:"htb-starting-point", t:"Hack The Box – Starting Point (máquinas guiadas)", area:"Práctica", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://app.hackthebox.com/starting-point", nota:"Dos máquinas para empezar.", aporte:"El ciclo completo de un pentest en pequeño: escanear, entrar y documentar." },
+  { id:"agent-breaker", t:"Lakera – Gandalf: Agent Breaker (10 aplicaciones de IA para romper)", area:"IA · Red Team", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://gandalf.lakera.ai/agent-breaker", nota:"Tres aplicaciones bastan para empezar.", aporte:"Prompt injection directa e indirecta contra agentes, jugando." },
   { id:"portswigger-llm", t:"PortSwigger – Web LLM attacks (prompt injection, excessive agency)", area:"IA · Red Team", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://portswigger.net/web-security/llm-attacks", nota:"Red Team aplicado a IA.", aporte:"Explotación real de LLM en aplicaciones web: une tu AppSec con la IA.", desde:"2027-03-01" },
   { id:"owasp-llm", t:"OWASP Top 10 para LLM 2026 + Top 10 de aplicaciones agénticas + MITRE ATLAS (lectura y apuntes)", area:"IA · Gobierno y GRC", fase:1, estado:"todo", coste:"gratis", badge:"no", url:"https://genai.owasp.org/", nota:"Edición de agosto de 2026. La lista de agentes es la clave para el proyecto del proxy MCP.", aporte:"Marco de referencia de riesgos de LLM: lo citarás en auditorías y entrevistas.", desde:"2027-03-01" },
   { id:"ingles-c1", t:"Inglés C1 – Cambridge Advanced (CAE)", area:"Idiomas", fase:1, estado:"todo", coste:"pago", badge:"propio", url:"https://www.cambridgeenglish.org/exams-and-tests/advanced/", nota:"Imprescindible para remoto en Europa. 20–30 min/día, examen en 2027." },
@@ -95,7 +99,7 @@ export const PROJECTS = [
   { id:"p0", t:"cyber-roadmap – esta PWA (SDLC: CSP, sin innerHTML, import validado, versionado del service worker)", stack:"JavaScript, PWA, GitHub Pages" },
   { id:"p1", t:"soc_log_filter.py – preprocesado de logs y whitelist", stack:"Python, CSV, SOC" },
   { id:"p2", t:"Detección: reglas Sigma + KQL para Defender XDR (lab)", stack:"Sigma, KQL" },
-  { id:"p3", t:"Home SIEM: Wazuh/Elastic en Docker con ataques simulados", stack:"Docker, Wazuh, Atomic Red Team" },
+  { id:"p3", t:"Mini SOC con IA: Wazuh detecta, un LLM local clasifica y un log envenenado intenta engañarlo", stack:"Docker, Wazuh, Atomic Red Team, Ollama, OWASP LLM 2026" },
   { id:"p4", t:"IaC segura: Terraform + Checkov en GitHub Actions", stack:"Terraform, CI/CD, DevSecOps" },
   { id:"p5", t:"Red Team IA: banco de ataques contra un LLM local que bloquea el CI si supera un umbral", stack:"Python, Promptfoo, PyRIT, OWASP LLM 2026" },
   { id:"p6", t:"Proxy de seguridad para agentes MCP: permisos, bloqueo y auditoría de cada herramienta", stack:"Python, MCP, OWASP Agentic, OpenTelemetry" },
