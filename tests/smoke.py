@@ -40,6 +40,7 @@ try:
             assert pg.locator(".aviso").count() >= 1, "no aparece el aviso del BOE"
             # Enfoque es la vista inicial: una sola tarea, y «Luego» y «Hecha» pasan a otra
             assert pg.locator(".enf h2").count() == 1 and not pg.locator(".aviso").first.is_visible(), "Enfoque no abre limpio"
+            assert "Entrega" in pg.locator(".enf h2").inner_text(), "la entrega de hoy no va primero"
             u = pg.locator(".enf h2").inner_text(); pg.get_by_role("button", name="Luego", exact=True).click(); pg.wait_for_timeout(200)
             assert pg.locator(".enf h2").inner_text() != u, "«Luego» no pasa de tarea"
             v0 = pg.locator(".enf-av").inner_text(); pg.locator(".enf .row button", has_text="Hecha").click(); pg.wait_for_timeout(300); assert pg.locator(".enf-av").inner_text() != v0, "Enfoque no marca la tarea"
