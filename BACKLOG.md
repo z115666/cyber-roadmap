@@ -58,3 +58,9 @@ Tablero por estado, siguiente acción por proyecto, hábitos de áreas, taller d
 ## v3.8.0 (27-dic-2026)
 - [x] Práctica: Bandit, retos de equipo azul, Starting Point y Agent Breaker en la ruta
 - [x] Plantilla de nota de laboratorio con las dos caras, Red Team y Blue Team (`plantillas/`)
+
+## v3.8.2 (30-dic-2026), ciclo PDCA
+- [x] Un equipo nuevo respeta la vista de Hoy elegida
+- [x] En Enfoque las entregas van siempre delante, aunque los datos lleguen tarde
+- [x] Robots a horas con menos espera; el BOE se revisa en las dos pasadas
+- [x] Aviso a las IAs cuando un proyecto pasa de 25 tareas abiertas

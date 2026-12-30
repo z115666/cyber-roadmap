@@ -6,7 +6,7 @@ import { pullTarjetas, getToken, getRepo, setToken, clearToken, pull, push, read
 const taiTit = k => { const x = TAI_TEMAS[k - 1]; return x ? `Bloque ${x.b} · T${x.t} ${x.tit}` : 'Tema ' + k; };
 
 // ───────────── Estado (solo overrides sobre el catálogo; nada sale del navegador) ─────────────
-const VERSION = '3.8.1';
+const VERSION = '3.8.2';
 const KEY = 'cyberRoadmap.v1';
 const WIP_LIMIT = 3;
 const ESTADOS = { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', parked: 'Aparcado' };
@@ -533,7 +533,6 @@ function taskRow(x, parentArea) {
 }
 
 // Vista de Hoy elegida: la clásica o una de las tres pieles de hoy.js, con los mismos datos
-const estrena = () => { if (!st.cfg.enfoque) { st.cfg.enfoque = 1; st.cfg.hoyVista = 'enfoque'; } }; // se aplica una vez; después manda lo que elijas
 const pielHoy = () => PIELES.some(p => p[0] === st.cfg.hoyVista) ? st.cfg.hoyVista : 'enfoque';
 const eligePiel = () => el('div', { className: 'seggroup elige', role: 'group', 'aria-label': 'Aspecto de Hoy' }, ...PIELES.map(([v, t]) => { const on = v === pielHoy(), b = el('button', { className: on ? 'on' : '', textContent: t, 'aria-pressed': String(on) }); b.onclick = () => { if (on) return; st.cfg.hoyVista = v; save(); vt(render); }; return b; }));
 const CORTO = { apt: 'Amenazas (APT)', arq: 'Arquitecturas', mov: 'Móviles', bbdd: 'Bases de datos', wifi: 'Redes wifi' };
@@ -555,7 +554,6 @@ function datosPiel({ out, K, r0 }) {
     foto: /^data:image\/jpeg;base64,/.test(st.foto?.d || '') ? st.foto.d : null, ponFoto };
 }
 function vHoy() {
-  estrena();
   const plan = planHoy(), { m, out } = plan, piel = pielHoy();
   const hechas = Object.keys(st.log[today()] || {}).length;
   const mins = Object.values(st.mins[today()] || {}).reduce((a, b) => a + b, 0);

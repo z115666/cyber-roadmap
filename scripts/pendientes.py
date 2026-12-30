@@ -11,6 +11,7 @@ Se ejecuta en la carpeta de data.json. `repos` solo muestra recuentos: corre en 
 Nunca toca `estado`: lo que has marcado, editado o quitado en la app se respeta."""
 import base64, datetime as dt, hashlib, json, os, re, sys, unicodedata, urllib.error, urllib.parse, urllib.request
 TOPE = 80
+TOPE = 25  # solo avisa: a partir de aquí una lista deja de ayudar
 def norma(t): return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower()).strip()
 def clave(t): return hashlib.sha256(norma(t).encode()).hexdigest()[:10]
 def limpia(t):
@@ -82,6 +83,8 @@ def main(a):
                     if x["k"] == clave(t): x["ok"] = True; n += 1
             elif clave(t) not in ya: ya.add(clave(t)); l.append({"k": clave(t), "t": t[:4000], "o": "chat", "f": hoy, **({"q": q[:8000]} if q else {})}); n += 1
         print({"anadir": "añadidas:", "hecho": "marcadas:"}[que], n)
+        ab = sum(not q.get("ok") for q in l)
+        if que == "anadir" and ab > TOPE: print(f"AVISO: {a[1]} tiene {ab} tareas abiertas (más de {TOPE}). Antes de añadir más, marca las terminadas y agrupa las parecidas en una sola.")
     else: sys.exit(__doc__)
     json.dump(d, open("data.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 if __name__ == "__main__": main(sys.argv[1:])

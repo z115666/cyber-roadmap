@@ -4,8 +4,9 @@
 name: Robots (UNIR + BOE + pendientes)
 on:
   schedule:
-    - cron: "7 6,14 * * *"     # UNIR: 07:07 y 15:07 Madrid
-    - cron: "17 7 * * 1-6"     # BOE: 08:17 de lunes a sábado
+    # GitHub retrasa las tareas de la mañana hasta 7 horas: se piden de noche y al amanecer (hora UTC)
+    - cron: "37 23 * * *"
+    - cron: "47 6 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,12 +29,12 @@ jobs:
         if: env.DATA_TOKEN != ''
         with: { python-version: "3.12" }
       - name: UNIR (iCal)
-        if: env.DATA_TOKEN != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 6,14 * * *')
+        if: env.DATA_TOKEN != ''
         working-directory: data
         env: { UNIR_ICS_URL: "${{ secrets.UNIR_ICS_URL }}" }
         run: python ../scripts/unir_ics.py
       - name: BOE
-        if: env.DATA_TOKEN != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 7 * * 1-6')
+        if: env.DATA_TOKEN != ''
         working-directory: data
         run: python ../scripts/boe_watch.py
       - name: Pendientes de los proyectos
